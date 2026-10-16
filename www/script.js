@@ -244,30 +244,44 @@ function render() {
     tsumLog = tsum;
     ring(cur);
 
-    const mStart = startOfMonth(new Date()).getTime();
-    const mEnd = endOfDay(new Date()).getTime();
-    const mMs = log.filter(r => r.start >= mStart && r.start <= mEnd).reduce((a, r) => {
+    // --- ФИЛЬТРАЦИЯ ПО ВЫБРАННОМУ МЕСЯЦУ ---
+    const selectedYear = calCurrentDate.getFullYear();
+    const selectedMonth = calCurrentDate.getMonth();
+
+    if ($("hist-month-label")) {
+        $("hist-month-label").textContent = MONTH_NAMES[selectedMonth] + " " + selectedYear;
+    }
+
+    const mStart = new Date(selectedYear, selectedMonth, 1, 0, 0, 0, 0).getTime();
+    const mEnd = new Date(selectedYear, selectedMonth + 1, 0, 23, 59, 59, 999).getTime();
+
+    // Записи только за выбранный месяц
+    const monthLog = log.filter(r => r.start >= mStart && r.start <= mEnd);
+
+    const mMs = monthLog.reduce((a, r) => {
         if (r.type === "off" || r.type === "sick") return a;
         return a + (r.end - r.start);
     }, 0);
+
     const mNormMs = settings.monthlyNorm * HOUR;
     const pct = Math.min(100, Math.round(mMs / mNormMs * 100));
     if ($("month-sum")) {
         $("month-sum").innerHTML =
-            `Месяц: <b>${durHours(mMs)}</b> из <b>${settings.monthlyNorm} ч</b> ` +
+            `Месяц (${MONTH_NAMES[selectedMonth]}): <b>${durHours(mMs)}</b> из <b>${settings.monthlyNorm} ч</b> ` +
             (mMs < mNormMs ? `— осталось <b>${durHours(mNormMs - mMs)}</b>` : `— норма выполнена 🎉`) +
             `<div class="mbar"><i style="width:${pct}%"></i></div>`;
     }
 
-    const list = log.slice().sort((a, b) => a.start - b.start);
+    const list = monthLog.slice().sort((a, b) => a.start - b.start);
     const totalMs = list.reduce((a, r) => {
         if (r.type === "off" || r.type === "sick") return a;
         return a + (r.end - r.start);
     }, 0);
-    if ($("cnt")) $("cnt").textContent = list.length ? "Записей: " + list.length : "";
-    if ($("total")) $("total").textContent = list.length ? "Всего: " + dur(totalMs) : "";
+
+    if ($("cnt")) $("cnt").textContent = list.length ? "Записей за месяц: " + list.length : "";
+    if ($("total")) $("total").textContent = list.length ? "Итого за месяц: " + dur(totalMs) : "";
     if ($("clear")) $("clear").hidden = !log.length;
-    if ($("empty")) $("empty").textContent = log.length ? "" : "Записей пока нет. Запустите таймер или нажмите «Импорт».";
+    if ($("empty")) $("empty").textContent = list.length ? "" : "За выбранный месяц записей нет.";
 
     const rows = $("rows");
     if (rows) {
@@ -334,76 +348,10 @@ function render() {
         }
     }
 
-    drawBarChart();
     renderActivityView();
 }
 
-/* ============================== BAR CHART & ACTIVITY VIEWS ============================== */
-function drawBarChart() {
-    const container = $("chart-container");
-    if (!container) return;
-    container.innerHTML = "";
-
-    const daysCount = 14;
-    const days = [];
-    const now = startOfDay(new Date());
-
-    for (let i = daysCount - 1; i >= 0; i--) {
-        const d = new Date(now);
-        d.setDate(d.getDate() - i);
-        days.push(d);
-    }
-
-    const perDay = {};
-    log.forEach(r => {
-        if (r.type === "off" || r.type === "sick") return;
-        const k = dayKey(r.start);
-        perDay[k] = (perDay[k] || 0) + (r.end - r.start);
-    });
-
-    const maxVal = Math.max(...days.map(d => perDay[dt(d.getTime())] || 0), settings.dailyNorm * HOUR);
-
-    const width = container.clientWidth || 320;
-    const height = 180;
-    const paddingBottom = 25;
-    const paddingTop = 20;
-    const chartHeight = height - paddingBottom - paddingTop;
-
-    const barWidth = Math.floor((width - 20) / daysCount) - 4;
-
-    let svg = `<svg class="chart-svg" viewBox="0 0 ${width} ${height}">`;
-
-    const normY = paddingTop + chartHeight - (settings.dailyNorm * HOUR / maxVal) * chartHeight;
-    svg += `<line x1="0" y1="${normY}" x2="${width}" y2="${normY}" stroke="var(--go2)" stroke-dasharray="4 4" stroke-opacity="0.6" stroke-width="1.5"/>`;
-
-    days.forEach((d, i) => {
-        const k = dt(d.getTime());
-        const ms = perDay[k] || 0;
-        const hours = durHM(ms);
-        const h = (ms / maxVal) * chartHeight;
-        const x = 10 + i * (barWidth + 4);
-        const y = paddingTop + chartHeight - h;
-
-        let fill = "var(--line)";
-        if (ms > 0) {
-            if (ms >= settings.dailyNorm * HOUR) fill = "var(--go2)";
-            else fill = "var(--acc)";
-        }
-
-        svg += `<rect class="chart-bar" x="${x}" y="${y}" width="${barWidth}" height="${Math.max(h, 2)}" rx="3" fill="${fill}"/>`;
-
-        if (ms > 0) {
-            svg += `<text x="${x + barWidth/2}" y="${y - 4}" fill="var(--ink)" font-size="8.5" font-weight="700" text-anchor="middle">${hours}</text>`;
-        }
-
-        const dayLabel = p2(d.getDate());
-        svg += `<text x="${x + barWidth/2}" y="${height - 6}" fill="var(--mute)" font-size="10" text-anchor="middle">${dayLabel}</text>`;
-    });
-
-    svg += `</svg>`;
-    container.innerHTML = svg;
-}
-
+/* ============================== ACTIVITY VIEWS ============================== */
 function renderActivityView() {
     const container = $("activity-view-container");
     if (!container) return;
@@ -447,8 +395,8 @@ function renderCalendarView(container) {
     </div>
   `;
 
-    if ($("cal-prev")) $("cal-prev").onclick = () => { calCurrentDate.setMonth(calCurrentDate.getMonth() - 1); renderActivityView(); };
-    if ($("cal-next")) $("cal-next").onclick = () => { calCurrentDate.setMonth(calCurrentDate.getMonth() + 1); renderActivityView(); };
+    if ($("cal-prev")) $("cal-prev").onclick = () => { calCurrentDate.setMonth(calCurrentDate.getMonth() - 1); render(); };
+    if ($("cal-next")) $("cal-next").onclick = () => { calCurrentDate.setMonth(calCurrentDate.getMonth() + 1); render(); };
 
     const grid = $("cal-grid");
     if (!grid) return;
@@ -576,8 +524,8 @@ function renderCardsView(container) {
     </div>
   `;
 
-    if ($("cards-prev")) $("cards-prev").onclick = () => { calCurrentDate.setMonth(calCurrentDate.getMonth() - 1); renderActivityView(); };
-    if ($("cards-next")) $("cards-next").onclick = () => { calCurrentDate.setMonth(calCurrentDate.getMonth() + 1); renderActivityView(); };
+    if ($("cards-prev")) $("cards-prev").onclick = () => { calCurrentDate.setMonth(calCurrentDate.getMonth() - 1); render(); };
+    if ($("cards-next")) $("cards-next").onclick = () => { calCurrentDate.setMonth(calCurrentDate.getMonth() + 1); render(); };
 
     const list = $("weeks-list");
     if (!list) return;
@@ -660,8 +608,8 @@ function renderDonutView(container) {
     </div>
   `;
 
-    if ($("donut-prev")) $("donut-prev").onclick = () => { calCurrentDate.setMonth(calCurrentDate.getMonth() - 1); renderActivityView(); };
-    if ($("donut-next")) $("donut-next").onclick = () => { calCurrentDate.setMonth(calCurrentDate.getMonth() + 1); renderActivityView(); };
+    if ($("donut-prev")) $("donut-prev").onclick = () => { calCurrentDate.setMonth(calCurrentDate.getMonth() - 1); render(); };
+    if ($("donut-next")) $("donut-next").onclick = () => { calCurrentDate.setMonth(calCurrentDate.getMonth() + 1); render(); };
 
     const mStart = new Date(year, month, 1, 0, 0, 0, 0).getTime();
     const mEnd = new Date(year, month + 1, 0, 23, 59, 59, 999).getTime();
@@ -803,7 +751,6 @@ function tab(n) {
 
     if (n === "a") {
         setTimeout(() => {
-            drawBarChart();
             renderActivityView();
         }, 50);
     }
@@ -1338,6 +1285,19 @@ if ($("st")) {
 }
 
 if ($("clr")) $("clr").onclick = () => { if ($("st")) $("st").value = ""; render(); };
+
+if ($("hist-prev-month")) {
+    $("hist-prev-month").onclick = () => {
+        calCurrentDate.setMonth(calCurrentDate.getMonth() - 1);
+        render();
+    };
+}
+if ($("hist-next-month")) {
+    $("hist-next-month").onclick = () => {
+        calCurrentDate.setMonth(calCurrentDate.getMonth() + 1);
+        render();
+    };
+}
 
 if ($("n-t")) $("n-t").onclick = () => tab("t");
 if ($("n-h")) $("n-h").onclick = () => tab("h");

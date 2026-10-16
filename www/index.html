@@ -58,6 +58,14 @@
 
   <!-- History Screen -->
   <section class="screen" id="h-screen" hidden>
+    <div class="act-card" style="margin-bottom:10px; padding:10px 14px;">
+      <div class="act-head" style="margin-bottom:0;">
+        <button class="icon-btn" id="hist-prev-month" title="Предыдущий месяц">◄</button>
+        <div class="act-title" id="hist-month-label" style="font-size:15px;">—</div>
+        <button class="icon-btn" id="hist-next-month" title="Следующий месяц">►</button>
+      </div>
+    </div>
+
     <div class="month-sum" id="month-sum"></div>
     <div class="sum"><span id="cnt"></span><span id="total"></span></div>
     <div class="wrap"><table id="tbl"><thead><tr><th>№</th><th>Число</th><th>Начало</th><th>Конец</th><th>За день</th><th>100%</th><th>125%</th><th>150%</th><th></th></tr></thead><tbody id="rows"></tbody><tfoot id="foot"></tfoot></table></div>
@@ -75,16 +83,6 @@
 
   <!-- Activity Screen -->
   <section class="screen" id="a-screen" hidden>
-    <div class="chart-card">
-      <div class="chart-head">
-        <div>
-          <div class="chart-title">📊 График часов по дням</div>
-          <div class="chart-sub" id="chart-sub">Последние 14 дней</div>
-        </div>
-      </div>
-      <div class="chart-container" id="chart-container"></div>
-    </div>
-
     <div id="activity-view-container"></div>
   </section>
 
