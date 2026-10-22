@@ -489,6 +489,7 @@ section[hidden] {
 
 .wrap {
     overflow-x: auto;
+    max-height: clamp(300px, 55vh, 500px);
     background: color-mix(in srgb, var(--card) 65%, transparent);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
@@ -512,12 +513,14 @@ th, td {
 }
 
 thead th {
-    background: color-mix(in srgb, var(--go) 15%, var(--card));
-    color: var(--mute);
-    font-weight: 600;
+    background: color-mix(in srgb, var(--go) 85%, var(--card));
+    color: #fff;
+    font-weight: 700;
     font-size: 12px;
     position: sticky;
     top: 0;
+    z-index: 5;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
 }
 
 tbody tr { animation: rowAppear 0.2s ease-out; }

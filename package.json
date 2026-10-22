@@ -4,6 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "sync": "cap sync",
+    "copy": "cap copy",
+    "open:android": "cap open android",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

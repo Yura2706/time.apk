@@ -183,7 +183,7 @@ async function initSync() {
                 first = false;
                 if (r) {
                     const m = new Map();
-                    (r.log || []).concat(log).forEach(x => m.set(x.id, x));
+                    (r.log || []).concat(log).forEach(x => m.set(x.id || (x.start + "_" + x.end), x));
                     log = [...m.values()].sort((a, b) => a.start - b.start);
                     startTs = r.startTs !== undefined && r.startTs !== null ? r.startTs : startTs;
                 }
