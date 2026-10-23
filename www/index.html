@@ -25,15 +25,15 @@
 
   <!-- Timer Screen -->
   <section class="screen" id="t-screen">
-    <div class="real-clock-badge">
-      <span class="rc-icon">🌐</span>
+    <div class="real-clock-badge style-electric" id="real-clock-btn" title="Нажмите для смены формата (24h / 12h)">
+      <span class="rc-icon-container"><span class="live-dot"></span></span>
       <span id="real-clock">00:00:00</span>
     </div>
 
     <div id="clock" class="timer-display hidden-timer">00:00:00</div>
     <div id="since">Нажмите, чтобы начать</div>
 
-    <div class="ringwrap">
+    <div class="ringwrap" id="ringwrap">
       <svg viewBox="0 0 200 200" aria-hidden="true">
         <circle class="trk" cx="100" cy="100" r="90" pathLength="100"/>
         <circle class="trk" cx="100" cy="100" r="77" pathLength="100"/>
@@ -131,6 +131,41 @@
         </select>
       </label>
 
+      <div class="modal-section-title">🎨 Стиль интерфейса</div>
+      <label class="modal-field">
+        Дизайн кнопки и колец таймера
+        <select id="cfg-button-style">
+          <option value="electric">⚡ Electric Neon (Плазма и свечение)</option>
+          <option value="classic">🍃 Классический (Минимализм)</option>
+        </select>
+      </label>
+
+      <label class="modal-field">
+        Эффект границ карточек
+        <select id="cfg-border-style">
+          <option value="classic">🍃 Классический (Строгий)</option>
+          <option value="electric">⚡ Electric Border V2 (Неон & Плазма)</option>
+        </select>
+      </label>
+
+      <label class="modal-field">
+        Дизайн верховных часов
+        <select id="cfg-clock-style">
+          <option value="electric">⚡ Electric (Неон + Live Точка)</option>
+          <option value="classic">🌐 Классический (С глобусом)</option>
+          <option value="minimal">⏱ Минимализм (Без секунд)</option>
+        </select>
+      </label>
+
+      <label class="modal-field">
+        Формат часов
+        <select id="cfg-clock-format">
+          <option value="24">24-часовой (21:06:56)</option>
+          <option value="12">12-часовой (09:06:56 PM)</option>
+        </select>
+      </label>
+
+      <div class="modal-section-title">📊 Нормы времени</div>
       <label class="modal-field">
         Норма дня, ч (100%)
         <input type="number" id="cfg-daily" step="0.25" min="0" max="24">
@@ -271,6 +306,18 @@
   </div>
 
 </div>
+
+<!-- SVG Filter: Electric Plasma Effect -->
+<svg style="display: none;">
+  <defs>
+    <filter id="electric-plasma" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" result="noise">
+        <animate attributeName="baseFrequency" values="0.03;0.08;0.03" dur="2s" repeatCount="indefinite" />
+      </feTurbulence>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="6" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </defs>
+</svg>
 
 <script src="script.js"></script>
 </body>

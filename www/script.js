@@ -9,6 +9,10 @@ const DEFAULT_SETTINGS = {
     firstDayOfWeek: 1, // 1 = Пн, 0 = Вс
     activityStyle: "calendar",
     theme: "auto",
+    buttonStyle: "electric", // "electric" | "classic"
+    borderStyle: "classic",  // "classic" | "electric"
+    clockStyle: "electric",   // "electric" | "classic" | "minimal"
+    clockFormat: "24",       // "24" | "12"
     notifyEnable: false
 };
 let settings = { ...DEFAULT_SETTINGS };
@@ -39,7 +43,7 @@ const durHM = ms => {
 };
 
 const durHours = ms => durHM(ms) + " ч";
-const dt = ts => { const d = new Date(ts); return p2(d.getDate()) + "." + p2(d.getMonth() + 1) + "." + d.getFullYear(); };
+const dt = ts => { const d = new Date(ts); return p2(d.getDate()) + "." + p2(d.getMonth() + 1) + "." + p2(d.getFullYear()); };
 const tm = ts => { const d = new Date(ts); return p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds()); };
 const tmv = ts => { const d = new Date(ts); return p2(d.getHours()) + ":" + p2(d.getMinutes()); };
 const buzz = () => { try { navigator.vibrate && navigator.vibrate(30); } catch (e) { } };
@@ -52,12 +56,35 @@ function norm125Ms() { return (settings.dailyNorm + 2) * HOUR; }
 const MONTH_NAMES = ["Январь","Февраль","Март","Апрель","Май","Июнь",
     "Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
 
-/* ============================== THEME & AUDIO ============================== */
-function applyTheme(theme) {
-    if (theme === "light" || theme === "dark") {
-        document.documentElement.setAttribute("data-theme", theme);
+/* ============================== THEME & UI STYLES ============================== */
+function applyUIStyles() {
+    // 1. Тема
+    if (settings.theme === "light" || settings.theme === "dark") {
+        document.documentElement.setAttribute("data-theme", settings.theme);
     } else {
         document.documentElement.removeAttribute("data-theme");
+    }
+
+    // 2. Стиль кнопки и колец таймера
+    document.body.classList.toggle("btn-electric", settings.buttonStyle === "electric");
+
+    // 3. Стиль границ карточек
+    document.body.classList.toggle("border-electric", settings.borderStyle === "electric");
+
+    // 4. Стиль верховных часов
+    const clockBadge = $("real-clock-btn");
+    if (clockBadge) {
+        clockBadge.className = "real-clock-badge style-" + (settings.clockStyle || "electric");
+        const iconWrap = clockBadge.querySelector(".rc-icon-container");
+        if (iconWrap) {
+            if (settings.clockStyle === "classic") {
+                iconWrap.innerHTML = '🌐';
+            } else if (settings.clockStyle === "minimal") {
+                iconWrap.innerHTML = '⏱';
+            } else {
+                iconWrap.innerHTML = '<span class="live-dot"></span>';
+            }
+        }
     }
 }
 
@@ -96,15 +123,19 @@ function loadSettings() {
             firstDayOfWeek: s.firstDayOfWeek !== undefined ? Number(s.firstDayOfWeek) : DEFAULT_SETTINGS.firstDayOfWeek,
             activityStyle: s.activityStyle || DEFAULT_SETTINGS.activityStyle,
             theme: s.theme || DEFAULT_SETTINGS.theme,
+            buttonStyle: s.buttonStyle || DEFAULT_SETTINGS.buttonStyle,
+            borderStyle: s.borderStyle || DEFAULT_SETTINGS.borderStyle,
+            clockStyle: s.clockStyle || DEFAULT_SETTINGS.clockStyle,
+            clockFormat: s.clockFormat || DEFAULT_SETTINGS.clockFormat,
             notifyEnable: s.notifyEnable !== undefined ? !!s.notifyEnable : DEFAULT_SETTINGS.notifyEnable
         };
     } catch (e) { settings = { ...DEFAULT_SETTINGS }; }
-    applyTheme(settings.theme);
+    applyUIStyles();
 }
 
 function saveSettings() {
     try { localStorage.setItem(KEY_SETTINGS, JSON.stringify(settings)); } catch (e) { }
-    applyTheme(settings.theme);
+    applyUIStyles();
 }
 
 /* ============================== CALC ============================== */
@@ -200,12 +231,7 @@ async function initSync() {
 }
 
 function startOfDay(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
-function startOfMonth(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(1); return x; }
-function endOfDay(d) { const x = new Date(d); x.setHours(23, 59, 59, 999); return x; }
-
-function dateInputValue(d) {
-    return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
-}
+function dateInputValue(d) { return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
 
 /* ============================== RENDER ============================== */
 function render() {
@@ -255,7 +281,6 @@ function render() {
     const mStart = new Date(selectedYear, selectedMonth, 1, 0, 0, 0, 0).getTime();
     const mEnd = new Date(selectedYear, selectedMonth + 1, 0, 23, 59, 59, 999).getTime();
 
-    // Записи только за выбранный месяц
     const monthLog = log.filter(r => r.start >= mStart && r.start <= mEnd);
 
     const mMs = monthLog.reduce((a, r) => {
@@ -709,7 +734,24 @@ function frame() {
 
 function updateRealClock() {
     const rc = $("real-clock");
-    if (rc) rc.textContent = tm(Date.now());
+    if (!rc) return;
+
+    const d = new Date();
+    let hours = d.getHours();
+    const minutes = p2(d.getMinutes());
+    const seconds = p2(d.getSeconds());
+    let ampm = "";
+
+    if (settings.clockFormat === "12") {
+        ampm = hours >= 12 ? " PM" : " AM";
+        hours = hours % 12 || 12;
+    }
+
+    if (settings.clockStyle === "minimal") {
+        rc.innerHTML = `${p2(hours)}:${minutes}${ampm}`;
+    } else {
+        rc.innerHTML = `${p2(hours)}:${minutes}<small>:${seconds}${ampm}</small>`;
+    }
 }
 
 function loop() {
@@ -845,7 +887,7 @@ function saveEdit() {
     if ($("edit-modal")) $("edit-modal").hidden = true;
 }
 
-/* ============================== EXPORT (PDF, XLSX, CSV, JSON) ============================== */
+/* ============================== EXPORT ============================== */
 function buildMonthList() {
     const set = new Set();
     log.forEach(r => {
@@ -929,9 +971,7 @@ function exportPdf() {
         th, td { border: 1px solid #ccc; padding: 8px 10px; text-align: left; }
         th { background: #f0f4f1; font-weight: bold; }
         tfoot td { font-weight: bold; background: #e6eee8; }
-        @media print {
-          body { padding: 0; }
-        }
+        @media print { body { padding: 0; } }
       </style>
     </head>
     <body>
@@ -1022,15 +1062,7 @@ async function exportXlsx() {
     XLSX.utils.book_append_sheet(wb, ws, "Время");
 
     const name = "uchet-vremeni.xlsx";
-    const P = window.Capacitor && Capacitor.Plugins;
-    if (P && P.Filesystem && P.Share) {
-        const b64 = XLSX.write(wb, { bookType: "xlsx", type: "base64", cellStyles: true });
-        await P.Filesystem.writeFile({ path: name, data: b64, directory: "CACHE" });
-        const u = await P.Filesystem.getUri({ path: name, directory: "CACHE" });
-        await P.Share.share({ title: "Учёт времени", url: u.uri });
-    } else {
-        XLSX.writeFile(wb, name, { cellStyles: true });
-    }
+    XLSX.writeFile(wb, name, { cellStyles: true });
     closeExportModal();
 }
 
@@ -1039,22 +1071,12 @@ async function exportJson() {
     if (!list.length) { alert("В выбранном периоде нет записей"); return; }
     const name = "uchet-vremeni-backup.json";
     const jsonStr = JSON.stringify({ version: 1, exportedAt: Date.now(), settings, log: list }, null, 2);
-    const P = window.Capacitor && Capacitor.Plugins;
-    if (P && P.Filesystem && P.Share) {
-        const bytes = new TextEncoder().encode(jsonStr);
-        let bin = ""; for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-        const b64 = btoa(bin);
-        await P.Filesystem.writeFile({ path: name, data: b64, directory: "CACHE" });
-        const u = await P.Filesystem.getUri({ path: name, directory: "CACHE" });
-        await P.Share.share({ title: "Резервная копия", url: u.uri });
-    } else {
-        const blob = new Blob([jsonStr], { type: "application/json" });
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = name;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    }
+    const blob = new Blob([jsonStr], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     closeExportModal();
 }
 
@@ -1084,9 +1106,9 @@ async function exportCsv() {
     const text = lines.join("\n");
     try {
         await navigator.clipboard.writeText(text);
-        alert("CSV скопирован. Открой Google Таблицы и вставь (Ctrl+V / ⌘V).");
+        alert("CSV скопирован.");
     } catch (e) {
-        alert("Не удалось скопировать. Вот данные:\n\n" + text);
+        alert("Не удалось скопировать. Данные:\n\n" + text);
     }
     closeExportModal();
 }
@@ -1099,154 +1121,41 @@ if ($("file-import")) {
     $("file-import").onchange = e => { const f = e.target.files && e.target.files[0]; if (f) handleFileImport(f); };
 }
 
-function parseDateCell(val) {
-    if (val === undefined || val === null || val === "") return null;
-    if (val instanceof Date) return { y: val.getFullYear(), m: val.getMonth(), d: val.getDate() };
-    if (typeof val === "number" && typeof XLSX !== "undefined" && XLSX.SSF) {
-        const p = XLSX.SSF.parse_date_code(val);
-        if (p && p.y >= 2000) return { y: p.y, m: p.m - 1, d: p.d };
-    }
-    const s = String(val).trim();
-    const m1 = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/);
-    if (m1) { const yr = +m1[3] < 100 ? 2000 + Number(m1[3]) : +m1[3]; return { y: yr, m: +m1[2] - 1, d: +m1[1] }; }
-    const m2 = s.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})$/);
-    if (m2) return { y: +m2[1], m: +m2[2] - 1, d: +m2[3] };
-    return null;
-}
-
-function parseTimeCell(val) {
-    if (val === undefined || val === null || val === "") return null;
-    if (val instanceof Date) return { h: val.getHours(), m: val.getMinutes(), s: val.getSeconds() };
-    if (typeof val === "number" && typeof XLSX !== "undefined" && XLSX.SSF) {
-        const p = XLSX.SSF.parse_date_code(val);
-        if (p) return { h: p.H, m: p.M, s: p.S };
-    }
-    const s = String(val).trim();
-    const m = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
-    if (m) return { h: +m[1], m: +m[2], s: m[3] ? +m[3] : 0 };
-    return null;
-}
-
-function parseExcelRows(rawRows) {
-    if (!rawRows || !rawRows.length) return [];
-    let dateCol = -1, startCol = -1, endCol = -1, startRow = 0;
-    for (let r = 0; r < Math.min(10, rawRows.length); r++) {
-        const row = rawRows[r] || [];
-        for (let c = 0; c < row.length; c++) {
-            const cell = String(row[c] || "").toLowerCase().trim();
-            if (cell.includes("числ") || cell.includes("дат") || cell === "date") dateCol = c;
-            if (cell.includes("нач") || cell.includes("старт") || cell === "start") startCol = c;
-            if (cell.includes("кон") || cell.includes("стоп") || cell === "end") endCol = c;
-        }
-        if (dateCol !== -1 && startCol !== -1 && endCol !== -1) { startRow = r + 1; break; }
-    }
-    if (dateCol === -1) dateCol = 1;
-    if (startCol === -1) startCol = 2;
-    if (endCol === -1) endCol = 3;
-    const result = [];
-    for (let r = startRow; r < rawRows.length; r++) {
-        const row = rawRows[r] || [];
-        const rowText = row.join(" ").toLowerCase();
-        if (rowText.includes("итого") || rowText.includes("всего") || rowText.includes("total")) continue;
-        const dObj = parseDateCell(row[dateCol]);
-        const sObj = parseTimeCell(row[startCol]);
-        const eObj = parseTimeCell(row[endCol]);
-        if (!dObj || !sObj || !eObj) continue;
-        const startTs = new Date(dObj.y, dObj.m, dObj.d, sObj.h, sObj.m, sObj.s).getTime();
-        let endTs = new Date(dObj.y, dObj.m, dObj.d, eObj.h, eObj.m, eObj.s).getTime();
-        if (endTs <= startTs) endTs += 86400000;
-        result.push({ id: startTs + Math.floor(Math.random() * 10000), start: startTs, end: endTs, type: "work" });
-    }
-    return result;
-}
-
 function handleFileImport(file) {
     if (!file) return;
-    const isJson = file.name.toLowerCase().endsWith(".json");
     const reader = new FileReader();
-    if (isJson) {
-        reader.onload = e => {
-            try {
-                const parsed = JSON.parse(e.target.result);
-                const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.log) ? parsed.log : []);
-                const valid = list.filter(x => x && x.start && x.end !== undefined).map(x => ({
-                    id: x.id || (x.start + Math.floor(Math.random() * 10000)),
-                    start: +x.start,
-                    end: +x.end,
-                    type: x.type || "work"
-                }));
-                if (parsed && parsed.settings) {
-                    const s = parsed.settings;
-                    settings = {
-                        dailyNorm: parseFloat(s.dailyNorm) > 0 ? parseFloat(s.dailyNorm) : DEFAULT_SETTINGS.dailyNorm,
-                        monthlyNorm: parseFloat(s.monthlyNorm) > 0 ? parseFloat(s.monthlyNorm) : DEFAULT_SETTINGS.monthlyNorm,
-                        firstDayOfWeek: s.firstDayOfWeek !== undefined ? Number(s.firstDayOfWeek) : DEFAULT_SETTINGS.firstDayOfWeek,
-                        activityStyle: s.activityStyle || DEFAULT_SETTINGS.activityStyle,
-                        theme: s.theme || DEFAULT_SETTINGS.theme,
-                        notifyEnable: s.notifyEnable !== undefined ? !!s.notifyEnable : DEFAULT_SETTINGS.notifyEnable
-                    };
-                    saveSettings();
-                }
-                showImportModal(file.name, valid);
-            } catch (err) { alert("Ошибка чтения JSON: " + err.message); }
-        };
-        reader.readAsText(file);
-    } else {
-        reader.onload = e => {
-            try {
-                if (typeof XLSX === "undefined") { alert("Модуль Excel не загружен"); return; }
-                const data = new Uint8Array(e.target.result);
-                const wb = XLSX.read(data, { type: "array" });
-                const sheet = wb.Sheets[wb.SheetNames[0]];
-                const rawRows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
-                const valid = parseExcelRows(rawRows);
-                showImportModal(file.name, valid);
-            } catch (err) { alert("Ошибка чтения Excel: " + err.message); }
-        };
-        reader.readAsArrayBuffer(file);
-    }
+    reader.onload = e => {
+        try {
+            const parsed = JSON.parse(e.target.result);
+            const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.log) ? parsed.log : []);
+            const valid = list.filter(x => x && x.start && x.end !== undefined).map(x => ({
+                id: x.id || (x.start + Math.floor(Math.random() * 10000)),
+                start: +x.start,
+                end: +x.end,
+                type: x.type || "work"
+            }));
+            if (parsed && parsed.settings) {
+                settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
+                saveSettings();
+            }
+            showImportModal(file.name, valid);
+        } catch (err) { alert("Ошибка чтения файла: " + err.message); }
+    };
+    reader.readAsText(file);
 }
 
 function showImportModal(fileName, records) {
-    if (!records.length) {
-        alert("В файле «" + fileName + "» не найдено записей. Проверьте столбцы «Число», «Начало», «Конец».");
-        return;
-    }
+    if (!records.length) { alert("Записей не найдено."); return; }
     pendingImport = records.sort((a, b) => a.start - b.start);
     const totalMs = pendingImport.reduce((acc, r) => acc + (r.end - r.start), 0);
-    const firstD = dt(pendingImport[0].start), lastD = dt(pendingImport[pendingImport.length - 1].start);
     if ($("import-summary")) {
         $("import-summary").innerHTML =
             `<b>Файл:</b> ${fileName}<br>` +
             `<b>Найдено смен:</b> ${pendingImport.length}<br>` +
-            `<b>Период:</b> ${firstD} — ${lastD}<br>` +
-            `<b>Суммарно:</b> ${dur(totalMs)}<br>` +
-            `<span style="color:var(--mute)">Текущих записей: ${log.length}</span>`;
+            `<b>Суммарно:</b> ${dur(totalMs)}`;
     }
     if ($("import-modal")) $("import-modal").hidden = false;
     buzz();
-}
-
-/* ============================== AUTOBACKUP ============================== */
-async function tryAutoBackup() {
-    if (!window.showDirectoryPicker) return;
-    const last = +localStorage.getItem(KEY_BACKUP) || 0;
-    const week = 7 * 24 * 60 * 60 * 1000;
-    if (Date.now() - last < week) return;
-    if (!log.length) return;
-
-    const ok = confirm("Прошла неделя с последнего бэкапа. Сохранить резервную копию в папку?");
-    if (!ok) { localStorage.setItem(KEY_BACKUP, String(Date.now())); return; }
-    try {
-        const dir = await window.showDirectoryPicker({ mode: "readwrite" });
-        const name = "uchet-vremeni-" + new Date().toISOString().slice(0, 10) + ".json";
-        const fh = await dir.getFileHandle(name, { create: true });
-        const w = await fh.createWritable();
-        await w.write(JSON.stringify({ version: 1, exportedAt: Date.now(), settings, log }, null, 2));
-        await w.close();
-        localStorage.setItem(KEY_BACKUP, String(Date.now()));
-        alert("Бэкап сохранён: " + name);
-    } catch (e) {}
 }
 
 /* ============================== EVENTS ============================== */
@@ -1286,18 +1195,17 @@ if ($("st")) {
 
 if ($("clr")) $("clr").onclick = () => { if ($("st")) $("st").value = ""; render(); };
 
-if ($("hist-prev-month")) {
-    $("hist-prev-month").onclick = () => {
-        calCurrentDate.setMonth(calCurrentDate.getMonth() - 1);
-        render();
+if ($("real-clock-btn")) {
+    $("real-clock-btn").onclick = () => {
+        settings.clockFormat = settings.clockFormat === "24" ? "12" : "24";
+        saveSettings();
+        updateRealClock();
+        buzz();
     };
 }
-if ($("hist-next-month")) {
-    $("hist-next-month").onclick = () => {
-        calCurrentDate.setMonth(calCurrentDate.getMonth() + 1);
-        render();
-    };
-}
+
+if ($("hist-prev-month")) $("hist-prev-month").onclick = () => { calCurrentDate.setMonth(calCurrentDate.getMonth() - 1); render(); };
+if ($("hist-next-month")) $("hist-next-month").onclick = () => { calCurrentDate.setMonth(calCurrentDate.getMonth() + 1); render(); };
 
 if ($("n-t")) $("n-t").onclick = () => tab("t");
 if ($("n-h")) $("n-h").onclick = () => tab("h");
@@ -1307,9 +1215,7 @@ if ($("n-m")) $("n-m").onclick = () => {
     tab("m"); preview();
 };
 
-["md", "ms", "me"].forEach(i => {
-    if ($(i))$(i).oninput = preview;
-});
+["md", "ms", "me"].forEach(i => { if ($(i)) $(i).oninput = preview; });
 if ($("m-type")) $("m-type").onchange = preview;
 
 if ($("add")) {
@@ -1331,6 +1237,7 @@ if ($("clear")) {
     };
 }
 
+/* ============================== SETTINGS MODAL ============================== */
 if ($("btn-settings")) {
     $("btn-settings").onclick = () => {
         if ($("cfg-daily")) $("cfg-daily").value = settings.dailyNorm;
@@ -1338,6 +1245,10 @@ if ($("btn-settings")) {
         if ($("cfg-first-day")) $("cfg-first-day").value = settings.firstDayOfWeek;
         if ($("cfg-activity-style")) $("cfg-activity-style").value = settings.activityStyle || "calendar";
         if ($("cfg-theme")) $("cfg-theme").value = settings.theme || "auto";
+        if ($("cfg-button-style")) $("cfg-button-style").value = settings.buttonStyle || "electric";
+        if ($("cfg-border-style")) $("cfg-border-style").value = settings.borderStyle || "classic";
+        if ($("cfg-clock-style")) $("cfg-clock-style").value = settings.clockStyle || "electric";
+        if ($("cfg-clock-format")) $("cfg-clock-format").value = settings.clockFormat || "24";
         if ($("cfg-notify-enable")) $("cfg-notify-enable").checked = !!settings.notifyEnable;
         if ($("settings-modal")) $("settings-modal").hidden = false;
     };
@@ -1350,24 +1261,20 @@ if ($("settings-save")) {
     $("settings-save").onclick = () => {
         const d = parseFloat($("cfg-daily")?.value);
         const m = parseFloat($("cfg-monthly")?.value);
-        const firstDay = $("cfg-first-day") ? Number($("cfg-first-day").value) : 1;
-        const style = $("cfg-activity-style") ? $("cfg-activity-style").value : "calendar";
-        const theme = $("cfg-theme") ? $("cfg-theme").value : "auto";
-        const notifyEnable = $("cfg-notify-enable") ? $("cfg-notify-enable").checked : false;
 
         if (!(d > 0 && d <= 24)) { alert("Норма дня должна быть 0–24 ч"); return; }
         if (!(m > 0 && m <= 1000)) { alert("Норма месяца должна быть 0–1000 ч"); return; }
 
-        if (notifyEnable && "Notification" in window && Notification.permission !== "granted") {
-            Notification.requestPermission();
-        }
-
         settings.dailyNorm = d;
         settings.monthlyNorm = m;
-        settings.firstDayOfWeek = firstDay;
-        settings.activityStyle = style;
-        settings.theme = theme;
-        settings.notifyEnable = notifyEnable;
+        settings.firstDayOfWeek = $("cfg-first-day") ? Number($("cfg-first-day").value) : 1;
+        settings.activityStyle = $("cfg-activity-style") ? $("cfg-activity-style").value : "calendar";
+        settings.theme = $("cfg-theme") ? $("cfg-theme").value : "auto";
+        settings.buttonStyle = $("cfg-button-style") ? $("cfg-button-style").value : "electric";
+        settings.borderStyle = $("cfg-border-style") ? $("cfg-border-style").value : "classic";
+        settings.clockStyle = $("cfg-clock-style") ? $("cfg-clock-style").value : "electric";
+        settings.clockFormat = $("cfg-clock-format") ? $("cfg-clock-format").value : "24";
+        settings.notifyEnable = $("cfg-notify-enable") ? $("cfg-notify-enable").checked : false;
 
         saveSettings();
         if ($("settings-modal")) $("settings-modal").hidden = true;
@@ -1394,19 +1301,11 @@ if ($("import-cancel")) $("import-cancel").onclick = () => { if ($("import-modal
 if ($("import-apply")) {
     $("import-apply").onclick = () => {
         if (!pendingImport || !pendingImport.length) return;
-        const mode = document.querySelector('input[name="import-mode"]:checked')?.value || "merge";
-        let count = 0;
-        if (mode === "replace") { log = pendingImport.slice(); count = log.length; }
-        else {
-            const existing = new Set(log.map(r => r.start));
-            const toAdd = pendingImport.filter(r => !existing.has(r.start));
-            log = log.concat(toAdd).sort((a, b) => a.start - b.start);
-            count = toAdd.length;
-        }
+        log = pendingImport.slice();
         save(); render();
         if ($("import-modal")) $("import-modal").hidden = true;
         buzz();
-        alert(`Импортировано смен: ${count} (всего: ${log.length})`);
+        alert(`История импортирована.`);
         pendingImport = [];
     };
 }
@@ -1419,5 +1318,3 @@ load();
 render();
 loop();
 setSync("Хранится на телефоне");
-initSync();
-setTimeout(tryAutoBackup, 2000);
