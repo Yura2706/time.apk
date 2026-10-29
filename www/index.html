@@ -16,11 +16,16 @@
   <link rel="stylesheet" href="style.css">
 
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <!-- Capacitor runtime: нужен для Filesystem/Share в нативном WebView -->
   <script src="capacitor.js"></script>
   <script src="script.js" defer></script>
 </head>
 <body>
+
+<!-- Фоновые огни -->
+<div class="bg-orbs" id="bg-orbs">
+  <i class="o1"></i><i class="o2"></i><i class="o3"></i>
+</div>
+
 <div id="app">
   <header>
     <h1>Учёт времени</h1>
@@ -36,18 +41,22 @@
       <span class="rc-icon-container"><span class="live-dot"></span></span>
       <span id="real-clock">00:00:00</span>
     </div>
+
     <div id="clock" class="timer-display hidden-timer">00:00:00</div>
     <div id="since">Нажмите, чтобы начать</div>
+
     <div class="ringwrap" id="ringwrap">
       <svg viewBox="0 0 200 200">
+        <circle class="ticks" cx="100" cy="100" r="96" pathLength="100"/>
         <circle class="trk" cx="100" cy="100" r="90" pathLength="100"/>
-        <circle id="rg" class="arc" cx="100" cy="100" r="90" pathLength="100" stroke="var(--go2)"/>
-        <circle id="ry" class="arc" cx="100" cy="100" r="90" pathLength="100" stroke="var(--acc)"/>
-        <circle id="rr" class="arc" cx="100" cy="100" r="90" pathLength="100" stroke="var(--stop)"/>
+        <circle id="rg" class="arc arc-g" cx="100" cy="100" r="90" pathLength="100" stroke="var(--go2)"/>
+        <circle id="ry" class="arc arc-y" cx="100" cy="100" r="90" pathLength="100" stroke="var(--acc)"/>
+        <circle id="rr" class="arc arc-r" cx="100" cy="100" r="90" pathLength="100" stroke="var(--stop)"/>
         <circle id="sw" class="sw" cx="100" cy="100" r="98" pathLength="100"/>
       </svg>
       <button id="toggle">Старт</button>
     </div>
+
     <div class="start">
       <span>⏱</span>
       <label for="st" id="stl">Начать с</label>
@@ -235,5 +244,12 @@
     </div>
   </div>
 </div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Confetti canvas -->
+<canvas id="confetti"></canvas>
+
 </body>
 </html>

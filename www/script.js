@@ -15,6 +15,7 @@ let notifiedMilestones = { date: null, m100: false, m125: false, m150: false };
 let editingId = null;
 let ref = null;
 let lastJson = "";
+let confettiPlayedToday = null;
 
 /* ============================ HELPERS ============================ */
 const $ = id => document.getElementById(id);
@@ -49,6 +50,88 @@ function isNative() {
 }
 function capPlugin(name) {
     return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[name]) || null;
+}
+
+/* ============================ UI EFFECTS ============================ */
+let toastTimer = null;
+function toast(msg) {
+    const el = $("toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+function ripple(e) {
+    const el = e.currentTarget;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height);
+    const x = (e.clientX || (rect.left + rect.width / 2)) - rect.left - size / 2;
+    const y = (e.clientY || (rect.top + rect.height / 2)) - rect.top - size / 2;
+    const span = document.createElement("span");
+    span.className = "ripple";
+    span.style.width = span.style.height = size + "px";
+    span.style.left = x + "px";
+    span.style.top = y + "px";
+    el.appendChild(span);
+    setTimeout(() => span.remove(), 650);
+}
+
+function burst() {
+    const ring = $("ringwrap");
+    if (!ring) return;
+    ring.classList.remove("burst");
+    void ring.offsetWidth;
+    ring.classList.add("burst");
+    setTimeout(() => ring.classList.remove("burst"), 950);
+}
+
+function confetti() {
+    const canvas = $("confetti");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const colors = ["#2fa36a", "#00ffcc", "#e0a526", "#ffffff"];
+    const parts = [];
+    for (let i = 0; i < 140; i++) {
+        parts.push({
+            x: canvas.width / 2 + (Math.random() - 0.5) * 200,
+            y: canvas.height * 0.35,
+            vx: (Math.random() - 0.5) * 14,
+            vy: -Math.random() * 12 - 4,
+            size: 4 + Math.random() * 6,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            rot: Math.random() * Math.PI,
+            vr: (Math.random() - 0.5) * 0.4,
+            life: 1
+        });
+    }
+    let frames = 0;
+    function tick() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        parts.forEach(p => {
+            p.vy += 0.45;
+            p.x += p.vx;
+            p.y += p.vy;
+            p.rot += p.vr;
+            p.life -= 0.008;
+            if (p.life <= 0) return;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+            ctx.restore();
+        });
+        frames++;
+        if (frames < 140) requestAnimationFrame(tick);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    tick();
 }
 
 /* ============================ SETTINGS ============================ */
@@ -207,19 +290,27 @@ function checkMilestones(cur) {
     }
     if (cur >= norm125Ms() + 3 * HOUR && !notifiedMilestones.m150) {
         notifiedMilestones.m150 = true;
+        toast("🔥 150% достигнуто");
         triggerNotification("150% достигнуто", "Вы отработали больше 150% дневной нормы.");
     } else if (cur >= norm125Ms() && !notifiedMilestones.m125) {
         notifiedMilestones.m125 = true;
+        toast("⚡ 125% достигнуто");
         triggerNotification("125% достигнуто", "Отработано больше 125% дневной нормы.");
     } else if (cur >= normMs() && !notifiedMilestones.m100) {
         notifiedMilestones.m100 = true;
+        toast("🎉 Норма выполнена");
         triggerNotification("Норма выполнена", "Отработана дневная норма 100%.");
+        if (confettiPlayedToday !== today) {
+            confettiPlayedToday = today;
+            confetti();
+        }
     }
 }
 
 /* ============================ RENDER ============================ */
 function render() {
     const run = startTs !== null;
+    document.body.classList.toggle("running", run);
     const toggleBtn = $("toggle");
     if (toggleBtn) {
         toggleBtn.textContent = run ? "Стоп" : "Старт";
@@ -284,6 +375,7 @@ function render() {
             const c = cc[r.id] || { d: r.end - r.start, a:0, b:0, c:0 };
             T.d += c.d; T.a += c.a; T.b += c.b; T.c += c.c;
             const tr = document.createElement("tr");
+            tr.style.setProperty("--i", i);
             let startText = tm(r.start);
             let endText = tm(r.end);
             if (r.type === "off") { startText = "🌴 Выходной"; endText = "—"; }
@@ -408,6 +500,7 @@ function renderCalendarView(container) {
         const ms = perDay[d] || 0;
         const div = document.createElement("div");
         div.className = "cal-day " + dayClass(ms);
+        div.style.setProperty("--i", d);
         const dateObj = new Date(year, month, d);
         if (dt(dateObj.getTime()) === todayStr) div.classList.add("today");
         div.innerHTML = `<span class="num">${d}</span>` +
@@ -506,7 +599,7 @@ function renderCardsView(container) {
     weeks.forEach((w, wi) => {
         const weekNorm = T1 * 5;
         const pct = Math.min(100, Math.round(w.sum / weekNorm * 100));
-        html += `<div class="week-card">
+        html += `<div class="week-card" style="--i:${wi}">
       <div class="week-head"><span>Неделя ${wi+1}</span><span>${durHM(w.sum)} / ${durHM(weekNorm)}</span></div>
       <div class="week-bar"><i style="width:${pct}%"></i></div>
       <div class="week-days-row">`;
@@ -569,11 +662,11 @@ function renderDonutView(container) {
         <div class="donut-chart-box">
           <svg viewBox="0 0 170 170">
             <circle cx="85" cy="85" r="${r}" fill="none" stroke="var(--line)" stroke-width="18" opacity="0.4"/>
-            <circle cx="85" cy="85" r="${r}" fill="none" stroke="var(--go2)" stroke-width="18"
+            <circle class="dseg s1" cx="85" cy="85" r="${r}" fill="none" stroke="var(--go2)" stroke-width="18"
               stroke-dasharray="${seg1} ${circ - seg1}" stroke-dashoffset="0"/>
-            <circle cx="85" cy="85" r="${r}" fill="none" stroke="var(--acc)" stroke-width="18"
+            <circle class="dseg s2" cx="85" cy="85" r="${r}" fill="none" stroke="var(--acc)" stroke-width="18"
               stroke-dasharray="${seg2} ${circ - seg2}" stroke-dashoffset="${-seg1}"/>
-            <circle cx="85" cy="85" r="${r}" fill="none" stroke="var(--stop)" stroke-width="18"
+            <circle class="dseg s3" cx="85" cy="85" r="${r}" fill="none" stroke="var(--stop)" stroke-width="18"
               stroke-dasharray="${seg3} ${circ - seg3}" stroke-dashoffset="${-(seg1 + seg2)}"/>
           </svg>
           <div class="donut-center">
@@ -582,15 +675,15 @@ function renderDonutView(container) {
           </div>
         </div>
         <div class="donut-stats-grid">
-          <div class="donut-stat-item">
+          <div class="donut-stat-item" style="--c:var(--go2); --i:0;">
             <div class="d-lbl">100%</div>
             <div class="d-val" style="color:var(--go2);">${durHM(a)}</div>
           </div>
-          <div class="donut-stat-item">
+          <div class="donut-stat-item" style="--c:var(--acc); --i:1;">
             <div class="d-lbl">125%</div>
             <div class="d-val" style="color:var(--acc);">${durHM(b)}</div>
           </div>
-          <div class="donut-stat-item">
+          <div class="donut-stat-item" style="--c:var(--stop); --i:2;">
             <div class="d-lbl">150%</div>
             <div class="d-val" style="color:var(--stop);">${durHM(c)}</div>
           </div>
@@ -633,6 +726,7 @@ function saveEdit() {
     r.type = t; r.start = st; r.end = en;
     log.sort((x, y2) => x.start - y2.start);
     save(); closeEdit(); render();
+    toast("Запись обновлена");
 }
 
 /* ============================ MANUAL ============================ */
@@ -729,7 +823,6 @@ function buildReportHTML(y, m, list) {
       th { background: #f0f4f1; font-weight: bold; }
       td:nth-child(2) { text-align: left; }
       tfoot td { font-weight: bold; background: #eef5f0; }
-      
       @media screen and (max-width: 600px) {
         body { padding: 8px; font-size: 13px; }
         table { font-size: 11px; }
@@ -753,24 +846,17 @@ async function exportPDF() {
     const html = buildReportHTML(y, m, list);
     const fileName = `time-report-${y}-${p2(m+1)}.html`;
 
-    // === Capacitor native (Android/iOS) ===
     if (isNative()) {
         const Print = capPlugin("Print");
-
-        // Если установлен плагин Print (нативная печать Android)
         if (Print) {
             try {
-                await Print.print({
-                    content: html,
-                    name: `Табель ${MONTH_NAMES[m]} ${y}`
-                });
+                await Print.print({ content: html, name: `Табель ${MONTH_NAMES[m]} ${y}` });
+                toast("Открыто окно печати");
                 return;
             } catch (e) {
                 console.warn("Native print failed, falling back to Share", e);
             }
         }
-
-        // Резерв: Filesystem + Share
         const Filesystem = capPlugin("Filesystem");
         const Share = capPlugin("Share");
         if (!Filesystem || !Share) {
@@ -779,13 +865,9 @@ async function exportPDF() {
         }
         try {
             const writeRes = await Filesystem.writeFile({
-                path: fileName,
-                data: html,
-                directory: "CACHE",
-                encoding: "utf8"
+                path: fileName, data: html, directory: "CACHE", encoding: "utf8"
             });
             const uri = writeRes && writeRes.uri ? writeRes.uri : (await Filesystem.getUri({ path: fileName, directory: "CACHE" })).uri;
-
             await Share.share({
                 title: "Табель учёта времени",
                 text: `${MONTH_NAMES[m]} ${y}`,
@@ -799,18 +881,14 @@ async function exportPDF() {
         return;
     }
 
-    // === Веб fallback ===
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     let opened = null;
     try { opened = window.open(url, "_blank"); } catch (e) { opened = null; }
     if (!opened || opened.closed) {
         const a = document.createElement("a");
-        a.href = url;
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
+        a.href = url; a.download = fileName;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
     }
     setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
@@ -846,11 +924,7 @@ async function exportXLSX() {
             try {
                 const b64 = XLSX.write(wb, { bookType: "xlsx", type: "base64" });
                 const fileName = `time-report-${y}-${p2(m+1)}.xlsx`;
-                await Filesystem.writeFile({
-                    path: fileName,
-                    data: b64,
-                    directory: "CACHE"
-                });
+                await Filesystem.writeFile({ path: fileName, data: b64, directory: "CACHE" });
                 const { uri } = await Filesystem.getUri({ path: fileName, directory: "CACHE" });
                 await Share.share({
                     title: "Табель учёта времени (Excel)",
@@ -890,7 +964,7 @@ function importJSON(file) {
             });
             log = [...m.values()].sort((a,b) => a.start - b.start);
             save(); render();
-            alert("Импортировано записей: " + added);
+            toast("Импортировано: " + added);
         } catch(err) {
             alert("Ошибка импорта: " + err.message);
         }
@@ -949,6 +1023,7 @@ function saveSettingsFromModal() {
     saveSettings();
     closeSettings();
     render();
+    toast("Настройки сохранены");
 }
 
 /* ============================ CLOCK ============================ */
@@ -968,13 +1043,17 @@ function init() {
     render();
     startClock();
 
-    // Диагностика в консоли
     if (isNative()) {
-        console.log("[Capacitor] native platform detected");
+        console.log("[Capacitor] native:", true);
         console.log("[Capacitor] Filesystem:", !!capPlugin("Filesystem"));
         console.log("[Capacitor] Share:", !!capPlugin("Share"));
         console.log("[Capacitor] Print:", !!capPlugin("Print"));
     }
+
+    // Ripple на всех кнопках
+    document.querySelectorAll(".icon-btn, nav button, .hist-act-btn, .export-opt-btn, .modal-btn-save, .modal-btn-cancel, #toggle, #add").forEach(el => {
+        el.addEventListener("pointerdown", ripple);
+    });
 
     if ($("toggle")) {
         $("toggle").onclick = () => {
@@ -988,10 +1067,15 @@ function init() {
                     t = d.getTime();
                 }
                 startTs = t;
+                burst();
+                toast("▶ Смена начата");
             } else {
                 const end = Date.now();
+                const added = end - startTs;
                 log.push({ id: Date.now(), start: startTs, end, type: "work" });
                 startTs = null;
+                burst();
+                toast("■ Смена сохранена: " + dur(added));
             }
             save(); render();
         };
@@ -1035,6 +1119,7 @@ function init() {
             log.sort((x, y2) => x.start - y2.start);
             save(); render();
             $("n-h").click();
+            toast("Запись добавлена");
         };
     }
 
@@ -1058,6 +1143,7 @@ function init() {
     if ($("clear")) $("clear").onclick = () => {
         if (!confirm("Удалить ВСЕ записи без возможности восстановления?")) return;
         log = []; startTs = null; save(); render();
+        toast("Все записи удалены");
     };
 
     if ($("btn-settings")) $("btn-settings").onclick = openSettings;
