@@ -16,21 +16,18 @@
   <link rel="stylesheet" href="style.css">
 
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="capacitor.js"></script>
   <script src="script.js" defer></script>
 </head>
 <body>
-
-<!-- Фоновые огни -->
-<div class="bg-orbs" id="bg-orbs">
-  <i class="o1"></i><i class="o2"></i><i class="o3"></i>
-</div>
+<div class="bg-orbs" aria-hidden="true"><i class="o1"></i><i class="o2"></i><i class="o3"></i></div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <div id="app">
   <header>
     <h1>Учёт времени</h1>
     <div class="header-right">
-      <button class="icon-btn" id="btn-settings" title="Настройки">⚙️</button>
+      <button class="icon-btn" id="btn-settings" title="Настройки" aria-label="Настройки">⚙️</button>
       <span id="sync"></span>
     </div>
   </header>
@@ -41,33 +38,63 @@
       <span class="rc-icon-container"><span class="live-dot"></span></span>
       <span id="real-clock">00:00:00</span>
     </div>
-
-    <div id="clock" class="timer-display hidden-timer">00:00:00</div>
-    <div id="since">Нажмите, чтобы начать</div>
+    <div id="blk-clock" class="blk-clock">
+      <div id="clock" class="timer-display hidden-timer">00:00:00</div>
+      <div id="since">Нажмите, чтобы начать</div>
+    </div>
 
     <div class="ringwrap" id="ringwrap">
-      <svg viewBox="0 0 200 200">
-        <circle class="ticks" cx="100" cy="100" r="96" pathLength="100"/>
+      <svg viewBox="-12 -12 224 224" aria-hidden="true">
+        <defs>
+          <linearGradient id="gGreen" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#00ffcc"/><stop offset="1" stop-color="#2fa36a"/>
+          </linearGradient>
+          <linearGradient id="gAmber" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ffd36b"/><stop offset="1" stop-color="#e0a526"/>
+          </linearGradient>
+          <linearGradient id="gRed" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ff9a8a"/><stop offset="1" stop-color="#e5392b"/>
+          </linearGradient>
+        </defs>
+        <circle class="ticks" cx="100" cy="100" r="106" pathLength="60"/>
         <circle class="trk" cx="100" cy="100" r="90" pathLength="100"/>
-        <circle id="rg" class="arc arc-g" cx="100" cy="100" r="90" pathLength="100" stroke="var(--go2)"/>
-        <circle id="ry" class="arc arc-y" cx="100" cy="100" r="90" pathLength="100" stroke="var(--acc)"/>
-        <circle id="rr" class="arc arc-r" cx="100" cy="100" r="90" pathLength="100" stroke="var(--stop)"/>
+        <circle id="rg" class="arc arc-g" cx="100" cy="100" r="90" pathLength="100" stroke="url(#gGreen)"/>
+        <circle id="ry" class="arc arc-y" cx="100" cy="100" r="90" pathLength="100" stroke="url(#gAmber)"/>
+        <circle id="spin" class="shine" cx="100" cy="100" r="90" pathLength="100"/>
+        <circle class="trk trk-in" cx="100" cy="100" r="76" pathLength="100"/>
+        <circle id="rr" class="arc arc-r" cx="100" cy="100" r="76" pathLength="100" stroke="url(#gRed)"/>
+        <line id="rm1" class="rmark"/>
+        <circle class="spark s1" cx="100" cy="100" r="102" pathLength="100" stroke-dasharray="0.01 99.99"/>
+        <circle class="spark s2" cx="100" cy="100" r="102" pathLength="100" stroke-dasharray="0.01 99.99" stroke-dashoffset="-33"/>
+        <circle class="spark s3" cx="100" cy="100" r="102" pathLength="100" stroke-dasharray="0.01 99.99" stroke-dashoffset="-66"/>
         <circle id="sw" class="sw" cx="100" cy="100" r="98" pathLength="100"/>
+        <circle id="dot" cx="198" cy="100" r="3.5"/>
       </svg>
       <button id="toggle">Старт</button>
     </div>
 
-    <div class="start">
+    <div class="day-progress" id="day-progress">
+      <div class="dp-top"><span>Сегодня <b id="dp-val">00:00 / 08:30</b></span><span class="dp-pct" id="dp-pct">0%</span></div>
+      <div class="dp-bar">
+        <i class="dp-g" id="dp-g"></i><i class="dp-y" id="dp-y"></i><i class="dp-r" id="dp-r"></i>
+        <b class="mk" id="mk1"></b><b class="mk" id="mk2"></b>
+      </div>
+      <div class="dp-legend" id="dp-legend"></div>
+      <div class="dp-timeline" id="dp-timeline"></div>
+    </div>
+
+    <div class="start" id="blk-start">
       <span>⏱</span>
       <label for="st" id="stl">Начать с</label>
       <input type="time" id="st">
       <button id="clr" hidden>×</button>
     </div>
+    <div class="chart-card week-strip" id="week-strip"></div>
   </section>
 
   <!-- History -->
   <section class="screen" id="h-screen" hidden>
-    <div class="act-card" style="margin-bottom:10px; padding:10px 14px;">
+    <div class="act-card" id="blk-month" style="margin-bottom:10px; padding:10px 14px;">
       <div class="act-head" style="margin-bottom:0;">
         <button class="icon-btn" id="hist-prev-month" title="Предыдущий месяц">◄</button>
         <div class="act-title" id="hist-month-label" style="font-size:15px;">—</div>
@@ -75,16 +102,19 @@
       </div>
     </div>
     <div class="month-sum" id="month-sum"></div>
-    <div class="sum"><span id="cnt"></span><span id="total"></span></div>
-    <div class="wrap">
-      <table id="tbl">
-        <thead><tr><th>№</th><th>Число</th><th>Начало</th><th>Конец</th><th>За день</th><th>100%</th><th>125%</th><th>150%</th><th></th></tr></thead>
-        <tbody id="rows"></tbody>
-        <tfoot id="foot"></tfoot>
-      </table>
+    <div class="chart-card" id="day-chart" hidden></div>
+    <div class="sum" id="blk-sum"><span id="cnt"></span><span id="total"></span></div>
+    <div id="blk-table">
+      <div class="wrap">
+        <table id="tbl">
+          <thead><tr><th>№</th><th>Число</th><th>Начало</th><th>Конец</th><th>За день</th><th>100%</th><th>125%</th><th>150%</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+          <tfoot id="foot"></tfoot>
+        </table>
+      </div>
+      <div id="empty" style="text-align:center; color:var(--mute); padding:20px;"></div>
     </div>
-    <div id="empty" style="text-align:center; color:var(--mute); padding:20px;"></div>
-    <div class="hist-actions">
+    <div class="hist-actions" id="blk-actions">
       <div class="hist-grid">
         <button id="btn-export" class="hist-act-btn primary">📤 Экспорт</button>
         <button id="btn-import" class="hist-act-btn">📥 Импорт</button>
@@ -119,6 +149,7 @@
 
   <!-- Nav -->
   <nav>
+    <span class="nav-pill" id="nav-pill"></span>
     <button id="n-t" class="on"><span class="i">⏱</span>Таймер</button>
     <button id="n-h"><span class="i">☰</span>История</button>
     <button id="n-a"><span class="i">🔥</span>Активность</button>
@@ -160,7 +191,16 @@
           <input type="number" id="set-monthly" min="1" max="400" step="1">
         </label>
       </div>
+      <div class="modal-section-title">Порядок блоков</div>
+      <div class="modal-hint">Удерживайте любой блок на экране пальцем (около полсекунды) и перетащите его на новое место.</div>
+      <button id="reset-order" class="modal-btn-cancel" type="button">↺ Сбросить порядок блоков</button>
       <div class="modal-section-title">Оформление</div>
+      <label class="modal-field">Режим интерфейса
+        <select id="set-ui-mode">
+          <option value="new">Новый — анимации и графики</option>
+          <option value="classic">Старый — простой, без эффектов</option>
+        </select>
+      </label>
       <label class="modal-field">Тема
         <select id="set-theme">
           <option value="auto">Авто</option>
@@ -204,7 +244,7 @@
       </label>
       <div class="modal-section-title">Уведомления</div>
       <label class="radio-row" style="justify-content:space-between;">
-        <span>Уведомления о вехах</span>
+        <span>Звук и уведомления о вехах</span>
         <input type="checkbox" id="set-notify">
       </label>
       <div class="modal-btns">
@@ -244,12 +284,5 @@
     </div>
   </div>
 </div>
-
-<!-- Toast -->
-<div class="toast" id="toast"></div>
-
-<!-- Confetti canvas -->
-<canvas id="confetti"></canvas>
-
 </body>
 </html>

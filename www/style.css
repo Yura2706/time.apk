@@ -1,11 +1,8 @@
 /* =====================================================================
    Учёт времени — стили
-   Секции: 1) Переменные  2) Базовые  3) Шапка  4) Таймер  5) Карточки
-           6) История  7) Активность  8) Форма  9) Модалки  10) Nav
-           11) Эффекты (toast/ripple/confetti)  12) Reduced motion
+   Тема: тёмная по умолчанию, светлая (вручную или по системе)
    ===================================================================== */
 
-/* ============ 1. ПЕРЕМЕННЫЕ ============ */
 :root {
     --bg: #0f1511;
     --card: #18211c;
@@ -58,6 +55,7 @@
         --acc: #d99a14;
         --stop: #c23b2e;
         --neon: #00a67e;
+
         --bg-grad: linear-gradient(160deg, #eef4ef 0%, #e2ece5 50%, #f3f6f1 100%);
         --orb1: rgba(0, 179, 134, .22);
         --orb2: rgba(47, 163, 106, .20);
@@ -68,9 +66,9 @@
     }
 }
 
-/* ============ 2. БАЗОВЫЕ ============ */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
+
 body {
     background: var(--bg-grad);
     color: var(--ink);
@@ -79,13 +77,14 @@ body {
     user-select: none;
     -webkit-user-select: none;
 }
+
 button, input, select { font-family: inherit; }
 button:focus-visible, input:focus-visible, select:focus-visible {
     outline: 2px solid var(--neon);
     outline-offset: 2px;
 }
 
-/* Фоновые огни */
+/* ---------- Фоновые «огни» ---------- */
 .bg-orbs { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
 .bg-orbs i {
     position: absolute; border-radius: 50%; filter: blur(64px); will-change: transform;
@@ -93,21 +92,29 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .bg-orbs .o1 { width: 62vmax; height: 62vmax; left: -22vmax; top: -18vmax; background: var(--orb1); animation: floatA 22s ease-in-out infinite; }
 .bg-orbs .o2 { width: 54vmax; height: 54vmax; right: -20vmax; top: 30vh; background: var(--orb2); animation: floatB 28s ease-in-out infinite; }
 .bg-orbs .o3 { width: 40vmax; height: 40vmax; left: 10vw; bottom: -18vmax; background: var(--orb3); animation: floatA 32s ease-in-out infinite reverse; }
+@keyframes floatA {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(7vmax, 5vmax) scale(1.12); }
+}
+@keyframes floatB {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(-8vmax, -6vmax) scale(.92); }
+}
 
 #app {
     position: fixed; inset: 0; max-width: 560px; margin: 0 auto; z-index: 1;
     display: flex; flex-direction: column; overflow: hidden;
-    padding-top: env(safe-area-inset-top, 0px);
+    background: transparent; padding-top: env(safe-area-inset-top, 0px);
 }
 
-/* ============ 3. ШАПКА ============ */
+/* ---------- Шапка ---------- */
 header {
     padding: 12px 20px 6px; display: flex; justify-content: space-between;
     align-items: center; gap: 8px; flex-shrink: 0;
 }
 header h1 {
-    font-size: 20px; margin: 0; font-weight: 800; letter-spacing: -.01em;
-    display: flex; align-items: center;
+    font-size: 19px; margin: 0; font-weight: 800; letter-spacing: -.01em; flex-shrink: 0;
+    display: flex; align-items: center; white-space: nowrap;
 }
 header h1::before {
     content: "⏱"; display: inline-grid; place-items: center;
@@ -121,6 +128,7 @@ header h1::before {
     background: var(--glass); border: 1px solid var(--glass-line);
     backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     border-radius: 99px; padding: 4px 10px; white-space: nowrap;
+    max-width: 34vw; overflow: hidden; text-overflow: ellipsis;
 }
 .icon-btn {
     position: relative; overflow: hidden;
@@ -137,8 +145,12 @@ header h1::before {
 .screen { flex: 1; overflow-y: auto; padding: 12px 20px; -webkit-overflow-scrolling: touch; }
 .screen[hidden], section[hidden] { display: none !important; }
 .screen:not([hidden]) { animation: screenIn .38s cubic-bezier(.16, 1, .3, 1); }
+@keyframes screenIn {
+    from { opacity: 0; transform: translateY(12px) scale(.985); }
+    to { opacity: 1; transform: none; }
+}
 
-/* ============ 4. ТАЙМЕР ============ */
+/* ---------- Реальные часы ---------- */
 .real-clock-badge {
     display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px;
     border-radius: 99px; font-size: 13.5px; font-weight: 700; color: var(--ink);
@@ -165,7 +177,12 @@ header h1::before {
     display: block; width: 7px; height: 7px; background: var(--neon); border-radius: 50%;
     box-shadow: 0 0 8px var(--neon); animation: liveGlow 1.6s infinite ease-in-out;
 }
+@keyframes liveGlow {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: .35; transform: scale(.7); }
+}
 
+/* ---------- Экран таймера ---------- */
 #t-screen {
     display: flex; flex-direction: column; align-items: center;
     justify-content: safe center; gap: 12px; text-align: center;
@@ -196,27 +213,45 @@ header h1::before {
     transform: rotate(-90deg); pointer-events: none; overflow: visible;
 }
 .ringwrap.burst svg { animation: burst .9s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes burst {
+    0% { transform: rotate(-90deg) scale(1); }
+    35% { transform: rotate(-90deg) scale(1.07); filter: drop-shadow(0 0 14px var(--neon)); }
+    100% { transform: rotate(-90deg) scale(1); }
+}
 
 .ticks {
     fill: none; stroke: var(--mute); stroke-opacity: .32; stroke-width: 3;
     stroke-dasharray: .1 .9; transform-box: fill-box; transform-origin: center;
 }
 .running .ticks { animation: tickRot 90s linear infinite; }
+@keyframes tickRot { to { transform: rotate(360deg); } }
 
 .trk { fill: none; stroke: var(--line); stroke-width: 9; opacity: .6; }
+.trk-in { stroke-width: 5; opacity: .45; }
 .arc {
     fill: none; stroke-width: 9; stroke-dasharray: 0 100;
     transition: stroke-dasharray .9s cubic-bezier(.22, 1, .36, 1), stroke-dashoffset .9s cubic-bezier(.22, 1, .36, 1);
 }
+.arc-r { stroke-width: 5; }
+.running .arc { transition-duration: 1s; transition-timing-function: linear; }
 .arc-g { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--neon) 55%, transparent)); }
 .arc-y { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--acc) 55%, transparent)); }
 .arc-r { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--stop) 60%, transparent)); }
-.running .arc { transition-duration: 1s; transition-timing-function: linear; }
+
+.shine {
+    fill: none; stroke: #fff; stroke-width: 9; stroke-opacity: .5;
+    stroke-dasharray: 3 97; stroke-linecap: round; opacity: 0;
+    transform-box: fill-box; transform-origin: center;
+}
+.running .shine { opacity: 1; animation: spin 2.6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 .sw {
     fill: none; stroke: var(--ink); stroke-opacity: .3; stroke-width: 2;
     stroke-dasharray: 0 100; stroke-linecap: round;
 }
+#dot { fill: #fff; opacity: 0; transition: opacity .3s; filter: drop-shadow(0 0 5px var(--neon)); }
+.running #dot { opacity: 1; }
 
 /* пульсации вокруг кнопки, пока идёт смена */
 .ringwrap::before, .ringwrap::after {
@@ -225,6 +260,10 @@ header h1::before {
 }
 .running .ringwrap::before { animation: ping 2.6s cubic-bezier(.2, .6, .3, 1) infinite; }
 .running .ringwrap::after { animation: ping 2.6s cubic-bezier(.2, .6, .3, 1) 1.3s infinite; }
+@keyframes ping {
+    0% { transform: scale(1); opacity: .7; }
+    100% { transform: scale(1.5); opacity: 0; }
+}
 
 #toggle {
     position: relative; z-index: 2; width: 60%; aspect-ratio: 1; border-radius: 50%;
@@ -234,10 +273,24 @@ header h1::before {
     animation: idleGlow 3.4s ease-in-out infinite;
     transition: transform .2s cubic-bezier(.34, 1.56, .64, 1), background .25s, box-shadow .3s ease;
 }
+@keyframes idleGlow {
+    0%, 100% { box-shadow: 0 0 18px color-mix(in srgb, var(--go2) 40%, transparent); }
+    50% { box-shadow: 0 0 34px color-mix(in srgb, var(--go2) 75%, transparent); }
+}
 #toggle:active { transform: scale(.92) !important; }
 #toggle.run {
     background: linear-gradient(135deg, color-mix(in srgb, var(--stop) 85%, #fff), var(--stop));
     animation: neonGlow 2s infinite ease-in-out;
+}
+@keyframes neonGlow {
+    0%, 100% {
+        box-shadow: 0 0 15px color-mix(in srgb, var(--stop) 40%, transparent), 0 0 30px color-mix(in srgb, var(--stop) 20%, transparent);
+        transform: scale(1);
+    }
+    50% {
+        box-shadow: 0 0 25px color-mix(in srgb, var(--stop) 80%, transparent), 0 0 50px color-mix(in srgb, var(--stop) 40%, transparent);
+        transform: scale(1.03);
+    }
 }
 body.btn-electric #toggle {
     border: 2px solid var(--neon);
@@ -253,21 +306,30 @@ body.btn-electric #toggle.run {
 body.btn-electric .ringwrap .trk { stroke: color-mix(in srgb, var(--neon) 18%, transparent); }
 body.btn-electric .ringwrap .sw { stroke: var(--neon); filter: drop-shadow(0 0 6px var(--neon)); }
 
-/* ============ 5. КАРТОЧКИ ============ */
-.sum, .month-sum, .wrap, .act-card, .form, .chart-card, .stat-tile, .day-progress {
-    background: var(--glass);
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    border: 1px solid var(--glass-line);
-    border-radius: 16px; box-shadow: var(--shadow);
+/* ---------- Прогресс дня ---------- */
+.day-progress { width: 100%; max-width: 340px; padding: 10px 14px 9px; text-align: left; }
+.dp-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; color: var(--mute); }
+.dp-top b { color: var(--ink); font-size: 13px; font-variant-numeric: tabular-nums; }
+.dp-pct {
+    font-size: 11px; padding: 2px 8px; border-radius: 99px; font-variant-numeric: tabular-nums;
+    background: color-mix(in srgb, var(--go2) 22%, transparent); color: var(--go2);
+    transition: background .4s, color .4s;
 }
-body.border-electric .sum, body.border-electric .month-sum, body.border-electric .wrap,
-body.border-electric .act-card, body.border-electric .form, body.border-electric .chart-card,
-body.border-electric .stat-tile, body.border-electric .day-progress,
-body.border-electric .modal-card, body.border-electric nav {
-    border: 1px solid color-mix(in srgb, var(--neon) 42%, transparent) !important;
-    box-shadow: 0 0 20px color-mix(in srgb, var(--neon) 15%, transparent) !important;
+.dp-pct.l2 { background: color-mix(in srgb, var(--acc) 22%, transparent); color: var(--acc); }
+.dp-pct.l3 { background: color-mix(in srgb, var(--stop) 22%, transparent); color: var(--stop); }
+.dp-bar {
+    position: relative; height: 8px; border-radius: 99px; overflow: hidden;
+    background: color-mix(in srgb, var(--line) 85%, transparent); margin: 8px 0 7px;
 }
+.dp-bar i { position: absolute; top: 0; bottom: 0; left: 0; width: 0; transition: width 1s linear; }
+.dp-g { background: linear-gradient(90deg, var(--go2), var(--neon)); }
+.dp-y { background: linear-gradient(90deg, #f2c14e, var(--acc)); }
+.dp-r { background: linear-gradient(90deg, #ff8a7a, var(--stop)); }
+.dp-bar .mk { position: absolute; top: 0; bottom: 0; width: 2px; background: color-mix(in srgb, var(--ink) 40%, transparent); }
+.dp-legend { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--mute); font-variant-numeric: tabular-nums; }
+.dp-legend span::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; background: var(--c); }
 
+/* ---------- Время начала ---------- */
 .start {
     display: flex; align-items: center; justify-content: center; gap: 8px;
     color: var(--mute); font-size: 14px; font-weight: 600;
@@ -298,7 +360,22 @@ body.border-electric .modal-card, body.border-electric nav {
 #clr:hover { background: var(--stop); color: #fff; }
 #clr:active { transform: scale(.85); }
 
-/* ============ 6. ИСТОРИЯ ============ */
+/* ---------- Карточки (стекло) ---------- */
+.sum, .month-sum, .wrap, .act-card, .form, .chart-card, .stat-tile, .day-progress {
+    background: var(--glass);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--glass-line);
+    border-radius: 16px; box-shadow: var(--shadow);
+}
+body.border-electric .sum, body.border-electric .month-sum, body.border-electric .wrap,
+body.border-electric .act-card, body.border-electric .form, body.border-electric .chart-card,
+body.border-electric .stat-tile, body.border-electric .day-progress,
+body.border-electric .modal-card, body.border-electric nav {
+    border: 1px solid color-mix(in srgb, var(--neon) 42%, transparent) !important;
+    box-shadow: 0 0 20px color-mix(in srgb, var(--neon) 15%, transparent) !important;
+}
+
+/* ---------- История ---------- */
 .sum {
     padding: 10px 12px; display: flex; justify-content: space-between;
     flex-wrap: wrap; gap: 4px; color: var(--mute); margin-bottom: 10px; font-size: 14px;
@@ -314,6 +391,41 @@ body.border-electric .modal-card, body.border-electric nav {
     background: linear-gradient(90deg, var(--go2), var(--acc));
     transform-origin: left; animation: growX 1s cubic-bezier(.22, 1, .36, 1) .1s both;
 }
+@keyframes growX { from { transform: scaleX(0); } }
+
+.chart-card { padding: 12px 12px 8px; margin-bottom: 10px; }
+.chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.chart-title { font-size: 13px; font-weight: 800; }
+.chart-readout { font-size: 12px; color: var(--mute); font-variant-numeric: tabular-nums; text-align: right; }
+.chart-readout b { color: var(--ink); }
+.bars { position: relative; display: flex; align-items: stretch; gap: 2px; height: 112px; }
+.bar-col { position: relative; flex: 1; min-width: 0; cursor: pointer; border-radius: 4px; }
+.bar-col:hover, .bar-col.sel { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.bar-fill {
+    position: absolute; left: 14%; right: 14%; bottom: 0; height: var(--h);
+    border-radius: 4px 4px 2px 2px; transform-origin: bottom;
+    background: color-mix(in srgb, var(--mute) 45%, transparent);
+    animation: growY .7s cubic-bezier(.22, 1, .36, 1) both;
+    animation-delay: calc(var(--i) * 16ms);
+}
+.bar-fill.a { background: linear-gradient(180deg, #f2c14e, var(--acc)); }
+.bar-fill.g { background: linear-gradient(180deg, var(--neon), var(--go2)); }
+.bar-fill.r { background: linear-gradient(180deg, #ff8a7a, var(--stop)); }
+.bar-fill.hol { background: linear-gradient(180deg, #b9a8ff, #7d6bff); }
+.bar-col.sel .bar-fill { filter: brightness(1.2) drop-shadow(0 0 5px color-mix(in srgb, var(--neon) 50%, transparent)); }
+@keyframes growY { from { transform: scaleY(0); opacity: 0; } }
+.bar-ico { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 9px; line-height: 1; }
+.norm-line {
+    position: absolute; left: 0; right: 0; bottom: var(--norm); height: 0;
+    border-top: 1.5px dashed color-mix(in srgb, var(--acc) 75%, transparent); pointer-events: none;
+}
+.norm-line::after {
+    content: attr(data-l); position: absolute; left: 0; top: -17px;
+    font-size: 9.5px; font-weight: 700; color: var(--acc); padding: 1px 6px; border-radius: 99px;
+    background: color-mix(in srgb, var(--card) 85%, transparent);
+}
+.bar-xs { display: flex; gap: 2px; margin-top: 4px; }
+.bar-xs span { flex: 1; min-width: 0; text-align: center; font-size: 9px; color: var(--mute); font-variant-numeric: tabular-nums; overflow: visible; white-space: nowrap; }
 
 .wrap { overflow-x: auto; max-height: clamp(300px, 55vh, 500px); }
 table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -324,8 +436,13 @@ thead th {
     position: sticky; top: 0; z-index: 5; box-shadow: 0 2px 5px rgba(0, 0, 0, .2);
 }
 tbody tr { animation: rowIn .4s cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(var(--i, 0) * 24ms); }
+@keyframes rowIn { from { opacity: 0; transform: translateX(-10px); } }
 tbody tr:nth-child(even) { background: color-mix(in srgb, var(--ink) 3%, transparent); }
 tbody tr:hover { background: color-mix(in srgb, var(--go2) 10%, transparent); }
+tbody tr.row-off, tbody tr.row-sick { color: var(--mute); }
+tbody tr.row-sick td:first-child { box-shadow: inset 3px 0 var(--stop); }
+tbody tr.row-off td:first-child { box-shadow: inset 3px 0 var(--mute); }
+tbody tr.row-holiday td:first-child { box-shadow: inset 3px 0 #7d6bff; }
 tr:last-child td { border-bottom: 0; }
 td.du, td.c100 { font-weight: 800; }
 td.c125 { color: var(--acc); }
@@ -342,6 +459,8 @@ tfoot td {
 .row-btns button:active { transform: scale(.8); }
 .row-btns button.del:hover { color: var(--stop); }
 .row-btns button.edit:hover { color: var(--go2); }
+.empty-ico { font-size: 34px; margin-bottom: 6px; animation: bob 3s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-5px); } }
 
 .hist-actions { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
 .hist-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -371,10 +490,20 @@ tfoot td {
 }
 .export-opt-btn:active { transform: scale(.98); background: color-mix(in srgb, var(--go) 15%, var(--bg)); }
 
-/* ============ 7. АКТИВНОСТЬ ============ */
+/* ---------- Активность ---------- */
 .act-card { padding: 14px; margin-bottom: 12px; }
 .act-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .act-title { font-weight: 800; font-size: 16px; color: var(--ink); }
+
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.stat-tile { padding: 12px 14px; animation: popIn .5s cubic-bezier(.34, 1.4, .64, 1) both; animation-delay: calc(var(--i) * 70ms); }
+.stat-tile.wide { grid-column: span 2; }
+.st-lbl { font-size: 11.5px; font-weight: 700; color: var(--mute); }
+.st-val { font-size: 25px; font-weight: 800; margin-top: 3px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.stat-tile.wide .st-val { font-size: 32px; }
+.st-val.warn { color: var(--acc); }
+.st-sub { font-size: 11.5px; color: var(--mute); margin-top: 2px; }
+@keyframes popIn { from { opacity: 0; transform: translateY(10px) scale(.92); } }
 
 .cal-weekdays {
     display: grid; grid-template-columns: repeat(7, 1fr); text-align: center;
@@ -395,10 +524,16 @@ tfoot td {
 .cal-day.empty { background: transparent; border: none; cursor: default; animation: none; }
 .cal-day .num { font-size: 11.5px; font-weight: 800; color: var(--ink); }
 .cal-day .val { font-size: 8.5px; font-weight: 700; color: var(--mute); margin-top: 1px; font-variant-numeric: tabular-nums; }
+.cal-day .ico { font-size: 11px; line-height: 1; margin-top: 1px; }
 .cal-day.h0 { background: color-mix(in srgb, var(--line) 30%, transparent); }
 .cal-day.h1 { background: color-mix(in srgb, var(--acc) 20%, transparent); border-color: color-mix(in srgb, var(--acc) 50%, transparent); }
 .cal-day.h3 { background: color-mix(in srgb, var(--go2) 26%, transparent); border-color: var(--go2); }
 .cal-day.h4 { background: color-mix(in srgb, var(--stop) 26%, transparent); border-color: var(--stop); }
+.cal-day.hol { background: color-mix(in srgb, #7d6bff 24%, transparent); border-color: #7d6bff; }
+.cal-day .cal-dot { width: 4px; height: 4px; border-radius: 50%; margin-top: 2px; background: currentColor; opacity: .9; }
+.cal-day.h1 .cal-dot { color: var(--acc); }
+.cal-day.h3 .cal-dot { color: var(--go2); }
+.cal-day.h4 .cal-dot { color: var(--stop); }
 .cal-day.today { outline: 2px solid var(--neon); outline-offset: 1px; }
 .cal-day.today::after {
     content: ""; position: absolute; inset: 0; border-radius: 10px;
@@ -406,23 +541,27 @@ tfoot td {
     animation: liveGlow 2s ease-in-out infinite; pointer-events: none;
 }
 
+.heat-wrap { display: flex; gap: 8px; }
+.heat-days { display: grid; grid-template-rows: repeat(7, 34px); gap: 4px; align-items: center; font-size: 10px; font-weight: 700; color: var(--mute); }
 .heat-grid {
-    display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr);
-    gap: 3px; overflow-x: auto; padding-bottom: 6px;
+    flex: 1; display: grid; grid-template-columns: repeat(var(--cols), 1fr);
+    grid-template-rows: repeat(7, 34px); grid-auto-flow: column; gap: 4px;
 }
 .heat-cell {
-    width: 13px; height: 13px; border-radius: 3px;
-    background: color-mix(in srgb, var(--line) 100%, transparent);
-    cursor: pointer; transition: transform 0.15s ease;
+    position: relative; border-radius: 8px; cursor: pointer;
+    background: var(--line); display: grid; place-items: center;
+    font-size: 9.5px; font-weight: 800; color: color-mix(in srgb, var(--ink) 70%, transparent);
+    animation: popIn .45s cubic-bezier(.34, 1.4, .64, 1) both; animation-delay: calc(var(--i) * 16ms);
+    transition: transform .15s ease;
 }
-.heat-cell:hover, .heat-cell:active { transform: scale(1.35); z-index: 5; }
+.heat-grid .heat-cell:hover { transform: scale(1.12); z-index: 3; }
 .heat-cell.h0 { background: color-mix(in srgb, var(--line) 100%, transparent); }
 .heat-cell.h1 { background: color-mix(in srgb, var(--go2) 30%, var(--line)); }
-.heat-cell.h2 { background: color-mix(in srgb, var(--go2) 60%, var(--line)); }
-.heat-cell.h3 { background: var(--go2); }
-.heat-cell.h4 { background: var(--acc); }
-.heat-cell.h5 { background: var(--stop); }
-.heat-cell.today { outline: 2px solid var(--ink); outline-offset: 1px; }
+.heat-cell.h2 { background: color-mix(in srgb, var(--go2) 62%, var(--line)); }
+.heat-cell.h3 { background: var(--go2); color: #fff; box-shadow: 0 0 10px color-mix(in srgb, var(--go2) 45%, transparent); }
+.heat-cell.h4 { background: var(--acc); color: #1b1405; box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 45%, transparent); }
+.heat-cell.h5 { background: var(--stop); color: #fff; box-shadow: 0 0 10px color-mix(in srgb, var(--stop) 45%, transparent); }
+.heat-cell.today { outline: 2px solid var(--neon); outline-offset: 1px; }
 .heat-legend {
     display: flex; gap: 12px; align-items: center; font-size: 11px;
     color: var(--mute); margin-top: 12px; flex-wrap: wrap; justify-content: center;
@@ -466,6 +605,7 @@ tfoot td {
 .donut-chart-box { position: relative; width: 176px; height: 176px; }
 .donut-chart-box svg { transform: rotate(-90deg); width: 100%; height: 100%; overflow: visible; }
 .dseg { fill: none; stroke-width: 18; animation: drawSeg 1.1s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes drawSeg { from { stroke-dasharray: 0 600; } }
 .dseg.s1 { animation-delay: .05s; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--neon) 40%, transparent)); }
 .dseg.s2 { animation-delay: .35s; }
 .dseg.s3 { animation-delay: .6s; }
@@ -484,8 +624,20 @@ tfoot td {
 .donut-stat-item .d-lbl { font-size: 11px; font-weight: 700; color: var(--mute); }
 .donut-stat-item .d-lbl::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; background: var(--c); }
 .donut-stat-item .d-val { font-size: 14px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.donut-stat-item .d-pct { font-size: 10.5px; color: var(--mute); }
 
-/* ============ 8. ФОРМА ============ */
+/* динамика месяца */
+.trend-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.tr-grid { stroke: var(--line); stroke-width: 1; opacity: .7; }
+.tr-pace { stroke: var(--mute); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: .7; fill: none; }
+.tr-line { fill: none; stroke: url(#trGrad); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; animation: drawLine 1.6s cubic-bezier(.22, 1, .36, 1) both; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--neon) 45%, transparent)); }
+@keyframes drawLine { from { stroke-dashoffset: 1; } }
+.tr-area { fill: url(#trFill); animation: fadeUp 1.2s ease .5s both; }
+@keyframes fadeUp { from { opacity: 0; } }
+.tr-dot { fill: #fff; stroke: var(--neon); stroke-width: 2.5; animation: popIn .5s ease 1.4s both; transform-box: fill-box; transform-origin: center; }
+.tr-txt { font-size: 9px; fill: var(--mute); font-weight: 700; font-family: inherit; }
+
+/* ---------- Ручной ввод ---------- */
 .form { display: grid; gap: 12px; padding: 16px; }
 .form label { display: grid; gap: 5px; color: var(--mute); font-size: 13px; font-weight: 600; }
 .form input, .form select {
@@ -512,13 +664,14 @@ tfoot td {
 #add:active { transform: scale(.96); }
 #add:disabled { opacity: .4; box-shadow: none; cursor: default; }
 
-/* ============ 9. МОДАЛКИ ============ */
+/* ---------- Модальные окна ---------- */
 .modal-overlay {
     position: fixed; inset: 0; background: rgba(0, 0, 0, .55);
     backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
     z-index: 100; display: flex; align-items: center; justify-content: center;
     padding: 20px; animation: fadeIn .2s ease-out;
 }
+@keyframes fadeIn { from { opacity: 0; } }
 .modal-overlay[hidden] { display: none !important; }
 .modal-card {
     background: color-mix(in srgb, var(--card) 90%, transparent);
@@ -530,6 +683,7 @@ tfoot td {
     max-height: 90vh; overflow-y: auto;
     animation: modalIn .38s cubic-bezier(.34, 1.4, .64, 1);
 }
+@keyframes modalIn { from { opacity: 0; transform: translateY(24px) scale(.92); } }
 .modal-section-title { font-size: 13px; font-weight: 800; color: var(--ink); margin-top: 6px; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; }
 .modal-head h3 { margin: 0; font-size: 18px; font-weight: 800; }
@@ -560,13 +714,19 @@ tfoot td {
 }
 .radio-row input { accent-color: var(--go); width: 18px; height: 18px; }
 
-/* ============ 10. NAV ============ */
+/* ---------- Навигация ---------- */
 nav {
     position: relative; flex-shrink: 0; margin: 6px 12px calc(8px + env(safe-area-inset-bottom, 0px));
     border: 1px solid var(--glass-line); border-radius: 20px; overflow: hidden;
     display: flex; background: color-mix(in srgb, var(--card) 75%, transparent);
     backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
     box-shadow: 0 10px 30px rgba(0, 0, 0, .28); z-index: 10;
+}
+.nav-pill {
+    position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 15px;
+    background: color-mix(in srgb, var(--go) 20%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--go2) 35%, transparent);
+    transition: transform .45s cubic-bezier(.34, 1.3, .64, 1), width .3s, height .3s; pointer-events: none;
 }
 nav button {
     position: relative; overflow: hidden; z-index: 1;
@@ -580,13 +740,15 @@ nav button .i { font-size: 18px; line-height: 1; }
 nav button.on { color: var(--go2); }
 :root[data-theme="light"] nav button.on { color: var(--go); }
 nav button.on .i { animation: bounceIcon .5s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes bounceIcon { 0% { transform: scale(.6); } 50% { transform: scale(1.3); } 100% { transform: scale(1); } }
 
-/* ============ 11. ЭФФЕКТЫ ============ */
+/* ---------- Эффекты ---------- */
 .ripple {
     position: absolute; border-radius: 50%; pointer-events: none;
     background: rgba(255, 255, 255, .35); transform: scale(0);
     animation: rippleOut .6s ease-out forwards;
 }
+@keyframes rippleOut { to { transform: scale(1); opacity: 0; } }
 
 #confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 200; }
 
@@ -601,68 +763,167 @@ nav button.on .i { animation: bounceIcon .5s cubic-bezier(.34, 1.56, .64, 1); }
 }
 .toast.show { transform: translate(-50%, 0); opacity: 1; }
 
-/* ============ 12. KEYFRAMES ============ */
-@keyframes floatA {
-    0%, 100% { transform: translate(0, 0) scale(1); }
-    50% { transform: translate(7vmax, 5vmax) scale(1.12); }
-}
-@keyframes floatB {
-    0%, 100% { transform: translate(0, 0) scale(1); }
-    50% { transform: translate(-8vmax, -6vmax) scale(.92); }
-}
-@keyframes liveGlow {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: .35; transform: scale(.7); }
-}
-@keyframes tickRot { to { transform: rotate(360deg); } }
-@keyframes burst {
-    0% { transform: rotate(-90deg) scale(1); }
-    35% { transform: rotate(-90deg) scale(1.07); filter: drop-shadow(0 0 14px var(--neon)); }
-    100% { transform: rotate(-90deg) scale(1); }
-}
-@keyframes ping {
-    0% { transform: scale(1); opacity: .7; }
-    100% { transform: scale(1.5); opacity: 0; }
-}
-@keyframes idleGlow {
-    0%, 100% { box-shadow: 0 0 18px color-mix(in srgb, var(--go2) 40%, transparent); }
-    50% { box-shadow: 0 0 34px color-mix(in srgb, var(--go2) 75%, transparent); }
-}
-@keyframes neonGlow {
-    0%, 100% {
-        box-shadow: 0 0 15px color-mix(in srgb, var(--stop) 40%, transparent), 0 0 30px color-mix(in srgb, var(--stop) 20%, transparent);
-        transform: scale(1);
-    }
-    50% {
-        box-shadow: 0 0 25px color-mix(in srgb, var(--stop) 80%, transparent), 0 0 50px color-mix(in srgb, var(--stop) 40%, transparent);
-        transform: scale(1.03);
-    }
-}
-@keyframes screenIn {
-    from { opacity: 0; transform: translateY(12px) scale(.985); }
-    to { opacity: 1; transform: none; }
-}
-@keyframes rowIn {
-    from { opacity: 0; transform: translateX(-10px); }
-}
-@keyframes growX { from { transform: scaleX(0); } }
-@keyframes growY { from { transform: scaleY(0); opacity: 0; } }
-@keyframes popIn {
-    from { opacity: 0; transform: translateY(10px) scale(.92); }
-}
-@keyframes drawSeg { from { stroke-dasharray: 0 600; } }
-@keyframes fadeIn { from { opacity: 0; } }
-@keyframes modalIn { from { opacity: 0; transform: translateY(24px) scale(.92); } }
-@keyframes bounceIcon { 0% { transform: scale(.6); } 50% { transform: scale(1.3); } 100% { transform: scale(1); } }
-@keyframes rippleOut { to { transform: scale(1); opacity: 0; } }
+/* =====================================================================
+   НОВЫЙ РЕЖИМ: дополнительные эффекты и визуализации
+   ===================================================================== */
 
-/* ============ 13. REDUCED MOTION ============ */
+/* маркер 100% и «искры», облетающие кольцо */
+.rmark { stroke: var(--ink); stroke-opacity: .6; stroke-width: 1.8; stroke-linecap: round; }
+.spark {
+    fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; opacity: 0;
+    transform-box: fill-box; transform-origin: center;
+    filter: drop-shadow(0 0 4px var(--neon));
+}
+.running .spark { opacity: .95; animation: spin 7s linear infinite; }
+.running .spark.s2 { stroke: var(--neon); animation-duration: 11s; animation-direction: reverse; }
+.running .spark.s3 { animation-duration: 16s; }
+.ringwrap { transition: transform .3s ease-out; will-change: transform; }
+
+/* «тик» цифр таймера каждую секунду */
+.timer-display.tick { animation: tickPop .35s ease-out; }
+@keyframes tickPop { 40% { transform: scale(1.035); } }
+
+/* свет под курсором / пальцем на карточках */
+:is(.stat-tile, .act-card, .chart-card, .day-progress, .week-card) { position: relative; }
+:is(.stat-tile, .act-card, .chart-card, .day-progress, .week-card)::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    opacity: 0; transition: opacity .35s;
+    background: radial-gradient(200px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--neon) 15%, transparent), transparent 70%);
+}
+:is(.stat-tile, .act-card, .chart-card, .day-progress, .week-card):hover::before,
+:is(.stat-tile, .act-card, .chart-card, .day-progress, .week-card).lit::before { opacity: 1; }
+
+/* лента «Сегодня по часам» */
+.dp-timeline { margin-top: 11px; }
+.tl-title { font-size: 10.5px; font-weight: 700; color: var(--mute); margin-bottom: 5px; }
+.tl-track { position: relative; height: 12px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--line) 85%, transparent); }
+.tl-seg {
+    position: absolute; top: 2px; bottom: 2px; border-radius: 99px; transform-origin: left;
+    background: linear-gradient(90deg, var(--go2), var(--neon));
+    animation: growX .9s cubic-bezier(.22, 1, .36, 1) both;
+}
+.tl-seg.run {
+    animation: stripes 1s linear infinite;
+    background: repeating-linear-gradient(135deg, var(--stop) 0 6px, color-mix(in srgb, var(--stop) 55%, #fff) 6px 12px);
+    background-size: 24px 24px;
+}
+@keyframes stripes { to { background-position: 24px 0; } }
+.tl-now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); box-shadow: 0 0 6px var(--neon); animation: liveGlow 1.6s ease-in-out infinite; }
+.tl-labels { display: flex; justify-content: space-between; font-size: 9.5px; color: var(--mute); margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+/* последние 7 дней */
+.week-strip { width: 100%; max-width: 340px; padding: 12px 14px 10px; text-align: left; }
+.week-strip:empty { display: none; }
+.ws-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 96px; margin-top: 4px; }
+.ws-col { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.ws-plot { position: relative; flex: 1; width: 100%; }
+.ws-bar {
+    position: absolute; left: 0; right: 0; bottom: 0; height: var(--h); border-radius: 6px 6px 3px 3px;
+    transform-origin: bottom; background: color-mix(in srgb, var(--mute) 45%, transparent);
+    animation: growY .8s cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(var(--i) * 70ms);
+}
+.ws-bar.a { background: linear-gradient(180deg, #f2c14e, var(--acc)); }
+.ws-bar.g { background: linear-gradient(180deg, var(--neon), var(--go2)); }
+.ws-bar.r { background: linear-gradient(180deg, #ff8a7a, var(--stop)); }
+.ws-col.today .ws-bar { box-shadow: 0 0 12px color-mix(in srgb, var(--neon) 55%, transparent); }
+.ws-val {
+    position: absolute; left: 50%; bottom: calc(var(--h) + 3px); transform: translateX(-50%);
+    font-size: 9px; font-weight: 800; color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap;
+    animation: fadeUp .6s ease .6s both;
+}
+.ws-day { font-size: 10px; font-weight: 700; color: var(--mute); }
+.ws-col.today .ws-day { color: var(--neon); }
+
+/* плитки: кольцо процента и пламя серии */
+.stat-tile.wide { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.st-main { flex: 1; min-width: 0; }
+.st-ring { position: relative; width: 70px; height: 70px; flex-shrink: 0; }
+.st-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.st-ring circle { fill: none; stroke-width: 8; }
+.st-ring .bg { stroke: var(--line); opacity: .6; }
+.st-ring .fg { stroke: var(--go2); stroke-linecap: round; animation: ringFill 1.3s cubic-bezier(.22, 1, .36, 1) .2s both; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--neon) 50%, transparent)); }
+@keyframes ringFill { from { stroke-dasharray: 0 100; } }
+.st-ring span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.stat-tile.streak .st-val { font-size: 28px; }
+.flame { font-size: 34px; display: inline-block; transform-origin: 50% 90%; animation: flame 1.4s ease-in-out infinite; filter: drop-shadow(0 0 8px rgba(255, 140, 50, .5)); }
+@keyframes flame { 0%, 100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.18) rotate(4deg); } }
+
+/* аналитика в «Активности» */
+.insight-card { margin-top: 12px; margin-bottom: 0; padding: 14px; }
+.wd-row { display: grid; grid-template-columns: 26px 1fr 46px; gap: 8px; align-items: center; margin-top: 8px; font-size: 11.5px; }
+.wd-name { font-weight: 700; color: var(--mute); }
+.wd-track { height: 9px; border-radius: 99px; background: var(--line); overflow: hidden; display: block; }
+.wd-fill { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--go2), var(--neon)); transform-origin: left; animation: growX .9s cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(var(--i) * 80ms); }
+.wd-row.best .wd-fill { background: linear-gradient(90deg, var(--acc), #ffd36b); }
+.wd-val { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sh-bars { display: flex; gap: 5px; height: 74px; margin-top: 6px; }
+.sh-col { position: relative; flex: 1; min-width: 0; }
+.sh-bar {
+    position: absolute; left: 8%; right: 8%; bottom: 0; height: var(--h); border-radius: 5px 5px 2px 2px; transform-origin: bottom;
+    background: linear-gradient(180deg, var(--go2), color-mix(in srgb, var(--go2) 55%, transparent));
+    animation: growY .8s cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(var(--i) * 60ms);
+}
+.sh-bar.top { background: linear-gradient(180deg, var(--neon), var(--go2)); box-shadow: 0 0 10px color-mix(in srgb, var(--neon) 45%, transparent); }
+.sh-xs { display: flex; gap: 5px; margin-top: 4px; }
+.sh-xs span { flex: 1; min-width: 0; text-align: center; font-size: 9.5px; color: var(--mute); font-variant-numeric: tabular-nums; }
+
+/* =====================================================================
+   СТАРЫЙ РЕЖИМ: простой интерфейс без эффектов и доп. графиков
+   ===================================================================== */
+body.mode-classic { background: var(--bg); }
+body.mode-classic .bg-orbs,
+body.mode-classic #confetti,
+body.mode-classic .ripple,
+body.mode-classic .nav-pill,
+body.mode-classic #day-progress,
+body.mode-classic #week-strip,
+body.mode-classic #day-chart,
+body.mode-classic #act-stats,
+body.mode-classic #act-trend,
+body.mode-classic #act-insights,
+body.mode-classic .ticks,
+body.mode-classic .shine,
+body.mode-classic .spark,
+body.mode-classic .rmark,
+body.mode-classic #dot { display: none !important; }
+body.mode-classic *, body.mode-classic *::before, body.mode-classic *::after { animation: none !important; }
+body.mode-classic :is(.stat-tile, .act-card, .chart-card, .day-progress, .week-card)::before { display: none; }
+body.mode-classic .sum, body.mode-classic .month-sum, body.mode-classic .wrap, body.mode-classic .act-card,
+body.mode-classic .form, body.mode-classic nav, body.mode-classic .modal-card, body.mode-classic .start,
+body.mode-classic #sync, body.mode-classic .icon-btn, body.mode-classic .hist-act-btn {
+    background: var(--card); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none;
+}
+body.mode-classic .modal-overlay { backdrop-filter: none; -webkit-backdrop-filter: none; }
+body.mode-classic nav { box-shadow: none; }
+body.mode-classic nav button.on { background: color-mix(in srgb, var(--go) 22%, transparent); }
+body.mode-classic #toggle,
+body.mode-classic #toggle.run { box-shadow: none; transform: none; }
+body.mode-classic .arc { filter: none; }
+body.mode-classic .timer-display { transition: none; }
+body.mode-classic .ringwrap { transform: none !important; }
+body.mode-classic header h1::before { box-shadow: none; }
+
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
-        animation-duration: .01ms !important;
-        animation-iteration-count: 1 !important;
-        animation-delay: 0s !important;
-        transition-duration: .01ms !important;
+        animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+        animation-delay: 0s !important; transition-duration: .01ms !important;
     }
-    .bg-orbs { display: none; }
 }
+
+/* ---------- Перестановка блоков ---------- */
+body { -webkit-touch-callout: none; }
+.blk-clock { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.modal-hint { font-size: 12.5px; line-height: 1.45; color: var(--mute); margin-top: -6px; }
+
+@keyframes pressCharge { to { scale: .975; } }
+.pressing { animation: pressCharge .42s ease-out forwards; }
+
+body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+.reordering > * { transition: opacity .25s ease; }
+.reordering > *:not(.drag-item) { opacity: .62; }
+.drag-item {
+    position: relative; z-index: 60; opacity: 1 !important; will-change: translate, scale;
+    filter: drop-shadow(0 18px 26px rgba(0, 0, 0, .38));
+}
+.drag-item, .drag-item * { animation-play-state: running; }

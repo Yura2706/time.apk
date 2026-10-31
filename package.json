@@ -14,9 +14,8 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "@capacitor/android": "^8.5.3",
-    "@capacitor/cli": "^8.5.3",
-    "@capacitor/core": "^8.5.3",
+    "@capacitor/android": "^8.6.0",
+    "@capacitor/core": "^8.6.0",
     "@capacitor/filesystem": "^8.1.4",
     "@capacitor/share": "^8.0.3",
     "xlsx": "^0.18.5"
@@ -28,5 +27,8 @@
   "bugs": {
     "url": "https://github.com/Yura2706/time.apk/issues"
   },
-  "homepage": "https://github.com/Yura2706/time.apk#readme"
+  "homepage": "https://github.com/Yura2706/time.apk#readme",
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.0"
+  }
 }
