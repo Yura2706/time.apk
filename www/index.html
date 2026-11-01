@@ -120,7 +120,8 @@
         <button id="btn-import" class="hist-act-btn">📥 Импорт</button>
       </div>
       <button id="clear" class="hist-clear-btn" hidden>Очистить все записи</button>
-      <input type="file" id="file-import" accept=".json,application/json" style="display:none">
+      <input type="file" id="file-import" multiple accept=".json,.csv,.tsv,.txt,.xlsx,.xlsm,.xls,.ods,.html,.htm,application/json,text/csv,text/plain,text/html,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet" style="display:none">
+      <div class="hist-hint">Импорт: JSON (резервная копия), CSV, Excel (.xlsx / .xls), ODS, HTML, TXT</div>
     </div>
   </section>
 
@@ -213,12 +214,17 @@
         Период:
         <select id="exp-month-select"></select>
       </label>
-      <div style="display:grid; gap:10px;">
-        <button id="export-pdf-btn" class="export-opt-btn"><span>📄</span> PDF — отправить / сохранить</button>
+      <div class="export-grid">
+        <button id="export-pdf-btn" class="export-opt-btn"><span>📄</span> PDF</button>
         <button id="export-print-btn" class="export-opt-btn"><span>🖨️</span> Печать</button>
-        <button id="export-xlsx-btn" class="export-opt-btn"><span>📊</span> Excel (.xlsx) — отправить / сохранить</button>
+        <button id="export-xlsx-btn" class="export-opt-btn"><span>📊</span> Excel .xlsx</button>
+        <button id="export-ods-btn" class="export-opt-btn"><span>📑</span> ODS</button>
+        <button id="export-csv-btn" class="export-opt-btn"><span>📋</span> CSV</button>
+        <button id="export-html-btn" class="export-opt-btn"><span>🌐</span> HTML</button>
+        <button id="export-txt-btn" class="export-opt-btn"><span>📝</span> Текст .txt</button>
+        <button id="export-json-btn" class="export-opt-btn export-wide"><span>💾</span> Резервная копия (JSON) — всё</button>
       </div>
-      <div class="modal-hint">Откроется меню «Поделиться»: можно отправить файл в мессенджер или на почту, сохранить на устройство или открыть в программе, где есть «Печать».</div>
+      <div class="modal-hint">Таблицы выгружаются за выбранный период и открываются в меню «Поделиться»: отправьте файл в мессенджер или на почту, сохраните на устройство. <b>Резервная копия</b> содержит все записи, настройки и данные ЗП; её можно импортировать обратно.</div>
       <button id="export-cancel" class="modal-btn-cancel" style="width:100%;">Закрыть</button>
     </div>
   </div>
@@ -301,6 +307,11 @@
       <label class="radio-row" style="justify-content:space-between;">
         <span>Звук и уведомления о вехах</span>
         <input type="checkbox" id="set-notify">
+      </label>
+      <div class="modal-section-title">Модули</div>
+      <label class="radio-row" style="justify-content:space-between;">
+        <span>Калькулятор ЗП (вкладка «ЗП»)</span>
+        <input type="checkbox" id="set-salary">
       </label>
       <div class="modal-btns">
         <button id="settings-save" class="modal-btn-save">Сохранить</button>

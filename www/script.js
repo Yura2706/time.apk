@@ -6,7 +6,7 @@ const DEFAULT_SETTINGS = {
     activityStyle: "calendar", theme: "auto",
     buttonStyle: "electric", borderStyle: "classic",
     clockStyle: "electric", clockFormat: "24", notifyEnable: false,
-    uiMode: "new"
+    uiMode: "new", salaryEnabled: true
 };
 let settings = { ...DEFAULT_SETTINGS };
 let log = [];
@@ -101,7 +101,8 @@ function loadSettings() {
             clockStyle: s.clockStyle || DEFAULT_SETTINGS.clockStyle,
             clockFormat: s.clockFormat || DEFAULT_SETTINGS.clockFormat,
             notifyEnable: !!s.notifyEnable,
-            uiMode: s.uiMode === "classic" ? "classic" : "new"
+            uiMode: s.uiMode === "classic" ? "classic" : "new",
+            salaryEnabled: s.salaryEnabled !== false
         };
     } catch(e) { settings = { ...DEFAULT_SETTINGS }; }
     applyUIStyles();
@@ -117,6 +118,7 @@ function applyUIStyles() {
         document.documentElement.removeAttribute("data-theme");
     }
     document.body.classList.toggle("mode-classic", settings.uiMode === "classic");
+    document.body.classList.toggle("no-salary", !settings.salaryEnabled);
     document.body.classList.toggle("btn-electric", settings.buttonStyle === "electric");
     document.body.classList.toggle("border-electric", settings.borderStyle === "electric");
     const badge = $("real-clock-btn");
@@ -1336,13 +1338,7 @@ async function exportPDF() {
 function printReport() {
     const d = reportData();
     if (!d) return;
-    const rowsHtml = d.rows.map(r => "<tr>" + r.map(c => `<td>${c}</td>`).join("") + "</tr>").join("");
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${d.title}</title>
-    <style>body{font-family:Arial,sans-serif;padding:20px;color:#111}h1{font-size:20px;margin:0 0 12px}
-    table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #bbb;padding:6px 8px;text-align:left}
-    th{background:#f0f4f1}tfoot td{font-weight:bold;background:#eef5f0}</style></head><body>
-    <h1>${d.title}</h1><table><thead><tr>${d.headers.map(h => `<th>${h}</th>`).join("")}</tr></thead>
-    <tbody>${rowsHtml}</tbody><tfoot><tr>${d.foot.map(c => `<td>${c}</td>`).join("")}</tr></tfoot></table></body></html>`;
+    const html = reportHtml(d);
     const f = document.createElement("iframe");
     f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
     f.onload = () => {
@@ -1352,6 +1348,68 @@ function printReport() {
     };
     document.body.appendChild(f);
     f.srcdoc = html;
+}
+
+
+/* ============================ ЭКСПОРТ: CSV / ODS / HTML / TXT / JSON ============================ */
+function reportHtml(d) {
+    const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const rowsHtml = d.rows.map(r => "<tr>" + r.map(c => `<td>${esc(c)}</td>`).join("") + "</tr>").join("");
+    return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(d.title)}</title>
+    <style>body{font-family:Arial,sans-serif;padding:20px;color:#111}h1{font-size:20px;margin:0 0 12px}
+    table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #bbb;padding:6px 8px;text-align:left}
+    th{background:#1f7a4d;color:#fff}tbody tr:nth-child(even){background:#f4f8f5}tfoot td{font-weight:bold;background:#e1eee5}</style></head><body>
+    <h1>${esc(d.title)}</h1><table><thead><tr>${d.headers.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>
+    <tbody>${rowsHtml}</tbody><tfoot><tr>${d.foot.map(c => `<td>${esc(c)}</td>`).join("")}</tr></tfoot></table></body></html>`;
+}
+/* одна и та же таблица для CSV / XLSX / ODS (формат понимает и наш импорт) */
+function tableData(d) {
+    const cc = calc();
+    const header = ["№", "Дата", "Начало", "Конец", "Тип", "За день", "100%", "125%", "150%"];
+    const rows = d.list.map((r, i) => {
+        const c = cc[r.id] || { d: 0, a: 0, b: 0, c: 0 };
+        return [i + 1, dt(r.start), tm(r.start), tm(r.end), TYPE_LABEL[r.type || "work"], durHM(c.d), durHM(c.a), durHM(c.b), durHM(c.c)];
+    });
+    return { header, rows };
+}
+const textB64 = str => bytesToB64(new TextEncoder().encode(str));
+function csvCell(v) { const t = String(v); return /[;"\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }
+function reportTxt(d) {
+    const all = [d.headers].concat(d.rows, [d.foot]);
+    const w = d.headers.map((_, i) => Math.max(...all.map(r => String(r[i]).length)));
+    const fmtRow = r => r.map((c, i) => String(c).padEnd(w[i])).join("  ").trimEnd();
+    const line = "-".repeat(w.reduce((a, b) => a + b, 0) + 2 * (w.length - 1));
+    return [d.title, "", fmtRow(d.headers), line].concat(d.rows.map(fmtRow), [line, fmtRow(d.foot)]).join("\r\n") + "\r\n";
+}
+async function exportAs(kind) {
+    if (kind === "json") return exportBackup();
+    if ((kind === "ods") && typeof XLSX === "undefined") { alert("Библиотека Excel не загружена (нужен интернет или локальный файл xlsx.full.min.js)"); return; }
+    const d = reportData();
+    if (!d) return;
+    let name = d.file, mime, b64;
+    if (kind === "csv") {
+        const T = tableData(d);
+        const csv = "\uFEFF" + [T.header].concat(T.rows).map(r => r.map(csvCell).join(";")).join("\r\n") + "\r\n";
+        name += ".csv"; mime = "text/csv"; b64 = textB64(csv);
+    } else if (kind === "html") {
+        name += ".html"; mime = "text/html"; b64 = textB64(reportHtml(d));
+    } else if (kind === "txt") {
+        name += ".txt"; mime = "text/plain"; b64 = textB64(reportTxt(d));
+    } else if (kind === "ods") {
+        const T = tableData(d);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([T.header].concat(T.rows)), "Отчёт");
+        name += ".ods"; mime = "application/vnd.oasis.opendocument.spreadsheet";
+        b64 = XLSX.write(wb, { bookType: "ods", type: "base64" });
+    } else return;
+    const ok = await shareFile(name, mime, b64, d.title);
+    if (ok) { closeExportModal(); toast("Файл готов: " + name.split(".").pop().toUpperCase()); }
+}
+/* полная резервная копия: записи + настройки + ЗП + порядок блоков */
+async function exportBackup() {
+    const data = { app: "timeTracker", version: 2, exported: new Date().toISOString(), log, settings, salary: sal, order: readOrder() };
+    const ok = await shareFile("time-backup-" + localDateValue() + ".json", "application/json", textB64(JSON.stringify(data, null, 1)), "Резервная копия «Учёт времени»");
+    if (ok) { closeExportModal(); toast("Резервная копия готова"); }
 }
 
 async function exportXLSX() {
@@ -1373,33 +1431,150 @@ async function exportXLSX() {
     const ok = await shareFile(d.file + ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b64, d.title);
     if (ok) { closeExportModal(); toast("Excel готов"); }
 }
-function importJSON(file) {
-    const reader = new FileReader();
-    reader.onload = e => {
-        try {
-            const data = JSON.parse(e.target.result);
-            let imported = [];
-            if (Array.isArray(data)) imported = data;
-            else if (Array.isArray(data.log)) imported = data.log;
-            else throw new Error("Неверный формат");
-            if (!imported.length) { alert("Файл пуст"); return; }
-            const m = new Map();
-            log.forEach(x => m.set(x.id || (x.start + "_" + x.end), x));
-            let added = 0;
-            imported.forEach(x => {
-                if (x && x.start && x.end) {
-                    const key = x.id || (x.start + "_" + x.end);
-                    if (!m.has(key)) { m.set(key, x); added++; }
-                }
-            });
-            log = [...m.values()].sort((a, b) => a.start - b.start);
-            save(); render();
-            toast("Импортировано записей: " + added);
-        } catch(err) {
-            alert("Ошибка импорта: " + err.message);
+/* ============================ ИМПОРТ: JSON / CSV / TSV / TXT / XLSX / XLS / ODS / HTML ============================ */
+function parseDateCell(v) {
+    if (typeof v === "number" && v >= 1) { const t = Math.round((v - 25569) * 864e5), d = new Date(t); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() }; }
+    if (v instanceof Date) return { y: v.getFullYear(), m: v.getMonth() + 1, d: v.getDate() };
+    const t = String(v == null ? "" : v).trim();
+    let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return { y: +m[1], m: +m[2], d: +m[3] };
+    m = t.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/);
+    if (m) { let y = +m[3]; if (y < 100) y += 2000; return { y, m: +m[2], d: +m[1] }; }
+    return null;
+}
+function parseTimeCell(v) {           // → секунды от начала суток или null
+    if (typeof v === "number") { const f = v - Math.floor(v); return v >= 0 && v < 2 ? Math.round(f * 86400) : null; }
+    if (v instanceof Date) return v.getHours() * 3600 + v.getMinutes() * 60 + v.getSeconds();
+    const m = String(v == null ? "" : v).trim().match(/^(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*(am|pm)?$/i);
+    if (!m) return null;
+    let h = +m[1];
+    if (m[4]) { h %= 12; if (/pm/i.test(m[4])) h += 12; }
+    return h > 24 || +m[2] > 59 ? null : h * 3600 + +m[2] * 60 + (+m[3] || 0);
+}
+function mapType(v) {
+    const t = String(v == null ? "" : v).toLowerCase();
+    if (/выход|off|day\s*off/.test(t)) return "off";
+    if (/больн|sick/.test(t)) return "sick";
+    if (/праздн|holiday/.test(t)) return "holiday";
+    return "work";
+}
+/* таблица (массив строк) → записи */
+function recordsFromTable(rows) {
+    rows = rows.filter(r => Array.isArray(r) && r.some(c => String(c == null ? "" : c).trim() !== ""));
+    if (!rows.length) return [];
+    const hdr = rows[0].map(c => String(c == null ? "" : c).toLowerCase().trim());
+    const find = re => hdr.findIndex(x => re.test(x));
+    let di = find(/дат|date|числ/), si = find(/нач|start|from|приход|вход|^с$/), ei = find(/кон|end|^to$|уход|выход|^по$/), ti = find(/^тип|type|вид|статус/);
+    let data;
+    if (di >= 0 && (si >= 0 || ti >= 0)) data = rows.slice(1);
+    else {
+        data = rows;
+        const r0 = rows.find(r => r.some(c => parseDateCell(c))) || [];
+        di = r0.findIndex(c => parseDateCell(c));
+        const times = [];
+        r0.forEach((c, i) => { if (i !== di && typeof c !== "number" && parseTimeCell(c) !== null) times.push(i); });
+        si = times.length ? times[0] : -1; ei = times.length > 1 ? times[1] : -1; ti = -1;
+        if (di < 0) return [];
+    }
+    const out = [];
+    data.forEach(r => {
+        const d = parseDateCell(r[di]);
+        if (!d) return;                                              // шапка, «Итого» и пустые строки пропускаем
+        const type = ti >= 0 ? mapType(r[ti]) : "work";
+        const base = new Date(d.y, d.m - 1, d.d).getTime();
+        const ss = si >= 0 ? parseTimeCell(r[si]) : null, es = ei >= 0 ? parseTimeCell(r[ei]) : null;
+        let st, en;
+        if (type === "off" || type === "sick") { st = base + (ss !== null ? ss : 28800) * 1000; en = st; }
+        else if (ss === null) return;
+        else {
+            st = base + ss * 1000;
+            if (es === null) { if (type === "holiday") en = st + normMs(); else return; }
+            else { en = base + es * 1000; if (en <= st && type === "work") en += 864e5; }
         }
-    };
-    reader.readAsText(file);
+        out.push({ start: st, end: en, type });
+    });
+    return out;
+}
+function parseDelimited(text) {
+    text = text.replace(/^\uFEFF/, "");
+    const first = text.split(/\r?\n/, 1)[0] || "";
+    const cnt = ch => first.split(ch).length - 1;
+    const delim = [";", "\t", ","].sort((a, b) => cnt(b) - cnt(a))[0];
+    const rows = []; let row = [], cur = "", q = false;
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+        else if (ch === '"') q = true;
+        else if (ch === delim) { row.push(cur); cur = ""; }
+        else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cur); rows.push(row); row = []; cur = ""; }
+        else cur += ch;
+    }
+    if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
+    return rows;
+}
+function tableFromHtml(text) {
+    const doc = new DOMParser().parseFromString(text, "text/html");
+    const rows = [];
+    doc.querySelectorAll("tr").forEach(tr => rows.push([...tr.children].map(c => c.textContent.trim())));
+    return rows;
+}
+function addRecords(recs) {
+    const keyOf = r => r.start + "_" + r.end + "_" + (r.type || "work");
+    const have = new Set(log.map(keyOf));
+    const ids = new Set(log.map(r => r.id));
+    let added = 0, dup = 0, n = 0;
+    recs.forEach(r => {
+        if (!(r && r.start && r.end >= r.start)) return;
+        const rec = { id: r.id, start: +r.start, end: +r.end, type: r.type || "work" };
+        const k = keyOf(rec);
+        if (have.has(k)) { dup++; return; }
+        if (rec.id === undefined || ids.has(rec.id)) rec.id = Date.now() * 1000 + (n++);
+        ids.add(rec.id); have.add(k); log.push(rec); added++;
+    });
+    log.sort((a, b) => a.start - b.start);
+    return { added, dup };
+}
+/* что внутри файла → {records, extra} */
+async function readImportFile(file) {
+    const ext = (file.name.split(".").pop() || "").toLowerCase();
+    const needLib = () => { if (typeof XLSX === "undefined") throw new Error("Для Excel/ODS нужна библиотека xlsx (интернет или локальный xlsx.full.min.js)"); };
+    if (["xlsx", "xlsm", "xls", "ods"].includes(ext)) {
+        needLib();
+        const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+        let recs = [];
+        wb.SheetNames.forEach(n => { recs = recs.concat(recordsFromTable(XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: "" }))); });
+        return { records: recs };
+    }
+    const text = await file.text();
+    if (ext === "json" || /^\s*[\[{]/.test(text)) {
+        const data = JSON.parse(text.replace(/^\uFEFF/, ""));
+        const list = Array.isArray(data) ? data : Array.isArray(data.log) ? data.log : null;
+        if (!list) throw new Error("В JSON не найден список записей");
+        if (list.length && typeof list[0] === "object" && !("start" in list[0])) {          // JSON-массив строк-объектов
+            const keys = Object.keys(list[0]);
+            return { records: recordsFromTable([keys].concat(list.map(o => keys.map(k => o[k])))) };
+        }
+        return { records: list, extra: Array.isArray(data) ? null : data };
+    }
+    if (ext === "html" || ext === "htm" || /<table/i.test(text)) return { records: recordsFromTable(tableFromHtml(text)) };
+    return { records: recordsFromTable(parseDelimited(text)) };       // csv / tsv / txt
+}
+async function importFile(file) {
+    try {
+        const { records, extra } = await readImportFile(file);
+        if (!records.length) { alert("В файле «" + file.name + "» не найдено записей. Нужны колонки: Дата, Начало, Конец (и необязательно Тип)."); return; }
+        const r = addRecords(records);
+        if (extra && (extra.settings || extra.salary) && confirm("В файле есть настройки и данные ЗП. Восстановить их тоже?")) {
+            if (extra.settings) { settings = Object.assign({}, DEFAULT_SETTINGS, extra.settings); saveSettings(); }
+            if (extra.salary) { sal = Object.assign({}, SAL_DEF, extra.salary); sal.byMonth = sal.byMonth || {}; saveSal(); salInputsFor = null; }
+            if (extra.order) writeOrder(extra.order);
+            applyOrder("t-screen"); applyOrder("h-screen"); applyOrder("s-screen");
+        }
+        save(); render();
+        toast(`Импорт: добавлено ${r.added}` + (r.dup ? `, дубликатов пропущено ${r.dup}` : ""));
+    } catch(err) {
+        alert("Ошибка импорта «" + file.name + "»: " + ((err && err.message) || err));
+    }
 }
 
 /* ============================ TABS / NAV ============================ */
@@ -1446,6 +1621,7 @@ function openSettings() {
     $("set-activity-style").value = settings.activityStyle;
     $("set-first-day").value = settings.firstDayOfWeek;
     $("set-notify").checked = settings.notifyEnable;
+    $("set-salary").checked = settings.salaryEnabled;
     $("settings-modal").hidden = false;
 }
 function closeSettings() { $("settings-modal").hidden = true; }
@@ -1465,11 +1641,14 @@ function saveSettingsFromModal() {
     settings.activityStyle = $("set-activity-style").value;
     settings.firstDayOfWeek = Number($("set-first-day").value);
     settings.notifyEnable = $("set-notify").checked;
+    settings.salaryEnabled = $("set-salary").checked;
     if (settings.notifyEnable && "Notification" in window && Notification.permission === "default") {
         Notification.requestPermission();
     }
     saveSettings();
+    if (!settings.salaryEnabled && $("s-screen") && !$("s-screen").hidden) $("n-t").click();   // вкладка ЗП скрыта — уходим с неё
     closeSettings();
+    movePill();
     milestoneFor = undefined;   // нормы могли измениться — пересчитать вехи без салюта
     render();
     toast("Настройки сохранены");
@@ -1994,12 +2173,15 @@ function init() {
     if ($("export-pdf-btn")) $("export-pdf-btn").onclick = exportPDF;
     if ($("export-xlsx-btn")) $("export-xlsx-btn").onclick = exportXLSX;
     if ($("export-print-btn")) $("export-print-btn").onclick = printReport;
+    [["ods", "export-ods-btn"], ["csv", "export-csv-btn"], ["html", "export-html-btn"], ["txt", "export-txt-btn"], ["json", "export-json-btn"]]
+        .forEach(([k, id]) => { if ($(id)) $(id).onclick = () => exportAs(k); });
 
     if ($("btn-import")) $("btn-import").onclick = () => $("file-import").click();
     if ($("file-import")) $("file-import").onchange = e => {
-        if (e.target.files && e.target.files[0]) {
-            importJSON(e.target.files[0]);
+        if (e.target.files && e.target.files.length) {
+            const files = [...e.target.files];
             e.target.value = "";
+            (async () => { for (const f of files) await importFile(f); })();
         }
     };
 
