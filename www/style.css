@@ -927,3 +927,87 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
     filter: drop-shadow(0 18px 26px rgba(0, 0, 0, .38));
 }
 .drag-item, .drag-item * { animation-play-state: running; }
+
+.modal-card > * { flex-shrink: 0; }
+
+/* в приложении Android печать из WebView недоступна — печатают из PDF */
+body.is-native #export-print-btn { display: none; }
+
+/* поле нормы: часы:минуты */
+.time-field { display: flex; gap: 6px; align-items: stretch; }
+.time-field input { flex: 1; min-width: 0; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: .04em; font-size: 16px !important; font-weight: 800 !important; }
+.colon-btn {
+    flex: 0 0 auto; width: 40px; border-radius: 10px; font-size: 20px; font-weight: 800; line-height: 1; cursor: pointer;
+    border: 1px solid var(--line); color: var(--go2);
+    background: color-mix(in srgb, var(--go) 14%, var(--bg));
+    transition: transform .12s, background .2s;
+}
+.colon-btn:active { transform: scale(.9); background: color-mix(in srgb, var(--go) 30%, var(--bg)); }
+.modal-field input.bad { border-color: var(--stop) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--stop) 22%, transparent); animation: shake .35s; }
+@keyframes shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+
+/* ---------- пять пунктов нижнего меню ---------- */
+nav button { margin: 4px 2px; font-size: 10.5px; min-width: 0; }
+
+/* ---------- калькулятор ЗП ---------- */
+.sal-title { font-weight: 800; font-size: 14px; }
+.sal-sub { font-size: 12px; font-weight: 700; color: var(--mute); border-top: 1px dashed var(--line); padding-top: 10px; }
+.sal-form label { font-size: 12.5px; }
+.no-anim, .no-anim * { animation: none !important; }
+
+.sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.sheet-head .chart-title { line-height: 1.25; }
+.sal-import {
+    position: relative; overflow: hidden; flex: 0 0 auto;
+    border: 1px solid color-mix(in srgb, var(--go2) 50%, transparent); border-radius: 10px;
+    background: color-mix(in srgb, var(--go) 16%, transparent); color: var(--go2);
+    padding: 7px 11px; font-weight: 800; font-size: 12px; cursor: pointer; transition: transform .15s, background .2s;
+}
+.sal-import:active { transform: scale(.94); background: color-mix(in srgb, var(--go) 32%, transparent); }
+.sal-import.spin span { display: inline-block; animation: salSpin .6s ease; }
+@keyframes salSpin { to { transform: rotate(360deg); } }
+.sheet-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sheet-cell {
+    background: color-mix(in srgb, var(--bg) 55%, transparent); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 4px; text-align: center;
+    animation: salIn .45s cubic-bezier(.34, 1.4, .64, 1) both; animation-delay: calc(var(--i) * 55ms);
+}
+.sheet-cell b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+.sheet-cell span { font-size: 10.5px; color: var(--mute); font-weight: 600; }
+.sheet-cell.c1 b { color: var(--go2); } .sheet-cell.c2 b { color: var(--acc); } .sheet-cell.c3 b { color: var(--stop); }
+.sheet-empty { text-align: center; color: var(--mute); padding: 14px 6px; font-size: 13px; }
+@keyframes salIn { from { opacity: 0; transform: translateY(8px) scale(.94); } }
+
+.sal-card { padding: 14px; }
+.sal-row {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    animation: salRow .45s cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(var(--i) * 45ms);
+}
+@keyframes salRow { from { opacity: 0; transform: translateX(-10px); } }
+.sal-row .l { font-weight: 700; font-size: 13.5px; }
+.sal-row .d { display: block; font-size: 11.5px; font-weight: 500; color: var(--mute); margin-top: 1px; font-variant-numeric: tabular-nums; }
+.sal-row .a { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sal-row.minus .a { color: var(--stop); }
+.sal-row.tot { border-bottom: 2px solid var(--line); font-size: 15px; }
+.sal-row.tot .l, .sal-row.tot .a { font-size: 15px; }
+.sal-net {
+    margin-top: 12px; padding: 14px 16px; border-radius: 14px; color: #fff;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    background: linear-gradient(135deg, var(--go2), var(--go));
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--go) 40%, transparent);
+    animation: salIn .6s cubic-bezier(.34, 1.4, .64, 1) .25s both;
+}
+.sal-net .t { font-size: 12.5px; font-weight: 700; opacity: .9; line-height: 1.3; }
+.sal-net .v { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sal-note { font-size: 11.5px; color: var(--mute); margin-top: 10px; line-height: 1.45; }
+.sal-need { text-align: center; padding: 18px 10px; color: var(--mute); font-size: 13.5px; }
+.sal-need b { color: var(--ink); }
+
+.sal-bar { display: flex; height: 14px; border-radius: 99px; overflow: hidden; gap: 2px; margin: 8px 0 10px; background: var(--line); }
+.sal-bar i { transform-origin: left; animation: salGrow 1s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes salGrow { from { transform: scaleX(0); } }
+.sal-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11.5px; color: var(--mute); margin-bottom: 14px; }
+.sal-leg:last-child { margin-bottom: 0; }
+.sal-leg span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; background: var(--c); }
+.sal-leg b { color: var(--ink); font-variant-numeric: tabular-nums; }

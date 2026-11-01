@@ -22,6 +22,7 @@ let tsumLog = 0;          // уже записанное за сегодня
 let raf = null;
 let lastSec = -1;
 let milestoneFor;         // для какого startTs вехи уже синхронизированы
+let lastTsumLog = 0;
 
 /* ============================ HELPERS ============================ */
 const $ = id => document.getElementById(id);
@@ -50,8 +51,28 @@ const tmv = ts => { const d = new Date(ts); return p2(d.getHours()) + ":" + p2(d
 const dayKey = ts => dt(ts);
 const z = v => v > 0 ? dur(v) : "–";
 const buzz = () => { try { navigator.vibrate && navigator.vibrate(30); } catch(e) {} };
-const normMs = () => settings.dailyNorm * HOUR;
-const norm125Ms = () => (settings.dailyNorm + 2) * HOUR;
+/* нормы считаются в целых минутах — без ошибок округления (8:10 = ровно 490 мин) */
+const normMin = () => Math.round(settings.dailyNorm * 60);
+const normMs = () => normMin() * 60000;
+const norm125Ms = () => (normMin() + 120) * 60000;
+const monthNormMs = () => Math.round(settings.monthlyNorm * 60) * 60000;
+const fmtNorm = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };
+/* разбор ввода нормы → минуты (или null). "8:30", "8,5", "8.5", "8", для дня ещё "830" */
+function parseNorm(str, maxH, compact) {
+    const t = String(str == null ? "" : str).trim().replace(/\s+/g, "");
+    let min = null, m;
+    if ((m = t.match(/^(\d{1,3}):(\d{1,2})$/))) {
+        if (+m[2] > 59) return null;
+        min = +m[1] * 60 + +m[2];
+    } else if (/^\d+[.,]\d+$/.test(t)) {
+        min = Math.round(parseFloat(t.replace(",", ".")) * 60);
+    } else if (/^\d+$/.test(t)) {
+        const n = +t;
+        if (compact && t.length >= 3 && t.length <= 4 && n % 100 <= 59 && Math.floor(n / 100) <= maxH) min = Math.floor(n / 100) * 60 + n % 100;
+        else min = n * 60;
+    }
+    return min !== null && min > 0 && min <= maxH * 60 ? min : null;
+}
 const noWork = r => r.type === "off" || r.type === "sick";
 const localDateValue = (d = new Date()) => d.getFullYear() + "-" + p2(d.getMonth()+1) + "-" + p2(d.getDate());
 
@@ -70,8 +91,8 @@ function loadSettings() {
     try {
         const s = JSON.parse(localStorage.getItem(KEY_SETTINGS) || "{}");
         settings = {
-            dailyNorm: parseFloat(s.dailyNorm) > 0 ? parseFloat(s.dailyNorm) : DEFAULT_SETTINGS.dailyNorm,
-            monthlyNorm: parseFloat(s.monthlyNorm) > 0 ? parseFloat(s.monthlyNorm) : DEFAULT_SETTINGS.monthlyNorm,
+            dailyNorm: parseFloat(s.dailyNorm) > 0 ? Math.round(parseFloat(s.dailyNorm) * 60) / 60 : DEFAULT_SETTINGS.dailyNorm,
+            monthlyNorm: parseFloat(s.monthlyNorm) > 0 ? Math.round(parseFloat(s.monthlyNorm) * 60) / 60 : DEFAULT_SETTINGS.monthlyNorm,
             firstDayOfWeek: s.firstDayOfWeek !== undefined ? Number(s.firstDayOfWeek) : DEFAULT_SETTINGS.firstDayOfWeek,
             activityStyle: s.activityStyle || DEFAULT_SETTINGS.activityStyle,
             theme: s.theme || DEFAULT_SETTINGS.theme,
@@ -368,7 +389,7 @@ function checkMilestones(cur) {
 /* ============================ COUNT-UP ============================ */
 function countUp(el) {
     const target = +el.dataset.v || 0, fmt = el.dataset.fmt;
-    const f = v => fmt === "hm" ? durHM(v) : Math.round(v) + (fmt === "pct" ? "%" : "");
+    const f = v => fmt === "hm" ? durHM(v) : fmt === "money" ? money(v, el.dataset.cur) : Math.round(v) + (fmt === "pct" ? "%" : "");
     if (reduceMotion() || !target) { el.textContent = f(target); return; }
     const t0 = performance.now(), D = 1000;
     (function s(t) {
@@ -408,7 +429,9 @@ function render() {
     renderTimeline();
     renderWeekStrip();
     if (run) {
-        if (milestoneFor !== startTs) { syncMilestones(cur); milestoneFor = startTs; }
+        // запись добавлена/изменена/удалена или таймер только запущен — вехи пересчитываем молча
+        if (milestoneFor !== startTs || tsumLog !== lastTsumLog) { syncMilestones(cur); milestoneFor = startTs; }
+        lastTsumLog = tsumLog;
     } else {
         milestoneFor = undefined;
     }
@@ -421,11 +444,11 @@ function render() {
     const monthLog = log.filter(r => r.start >= mStart && r.start <= mEnd);
 
     const mMs = monthLog.reduce((a, r) => noWork(r) ? a : a + (r.end - r.start), 0);
-    const mNormMs = settings.monthlyNorm * HOUR;
+    const mNormMs = monthNormMs();
     const pct = Math.min(100, Math.round(mMs / mNormMs * 100));
     if ($("month-sum")) {
         $("month-sum").innerHTML =
-            `Месяц (${MONTH_NAMES[m]}): <b><span data-v="${mMs}" data-fmt="hm">${durHM(mMs)}</span> ч</b> из <b>${settings.monthlyNorm} ч</b> ` +
+            `Месяц (${MONTH_NAMES[m]}): <b><span data-v="${mMs}" data-fmt="hm">${durHM(mMs)}</span> ч</b> из <b>${fmtNorm(settings.monthlyNorm)} ч</b> ` +
             (mMs < mNormMs ? `— осталось <b>${durHours(mNormMs - mMs)}</b>` : `— норма выполнена 🎉`) +
             `<div class="mbar"><i style="width:${pct}%"></i></div>`;
     }
@@ -497,6 +520,8 @@ function render() {
     }
     const a = $("a-screen");
     if (a && !a.hidden) renderActivityView();
+    const ss = $("s-screen");
+    if (ss && !ss.hidden) renderSalary();
     const hs = $("h-screen");
     if (hs && !hs.hidden && fx() && $("month-sum")) runCountUps($("month-sum"));
 }
@@ -534,7 +559,7 @@ function renderDayChart(y, m, hasRecords) {
     box.innerHTML =
         `<div class="chart-head"><span class="chart-title">Часы по дням</span>` +
         `<span class="chart-readout" id="chart-readout">Нажмите на столбец</span></div>` +
-        `<div class="bars">${bars}<div class="norm-line" style="--norm:${T1 / maxMs * 100}%" data-l="норма ${settings.dailyNorm} ч"></div></div>` +
+        `<div class="bars">${bars}<div class="norm-line" style="--norm:${T1 / maxMs * 100}%" data-l="норма ${fmtNorm(settings.dailyNorm)} ч"></div></div>` +
         `<div class="bar-xs">${xs}</div>`;
 }
 
@@ -604,7 +629,7 @@ function renderStats(box) {
     const days = vals.length;
     const avg = days ? tot / days : 0;
     const best = vals.length ? Math.max(...vals) : 0;
-    const mNorm = settings.monthlyNorm * HOUR;
+    const mNorm = monthNormMs();
     const pct = Math.min(100, Math.round(tot / mNorm * 100));
     const streak = streakDays();
     box.innerHTML = `<div class="stat-grid">
@@ -612,7 +637,7 @@ function renderStats(box) {
         <div class="st-main">
           <div class="st-lbl">Отработано за месяц</div>
           <div class="st-val" data-v="${tot}" data-fmt="hm">00:00</div>
-          <div class="st-sub">из ${settings.monthlyNorm} ч</div>
+          <div class="st-sub">из ${fmtNorm(settings.monthlyNorm)} ч</div>
         </div>
         <div class="st-ring">
           <svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="33" pathLength="100" class="bg"/><circle cx="40" cy="40" r="33" pathLength="100" class="fg" stroke-dasharray="${pct} ${100 - pct}"/></svg>
@@ -1117,72 +1142,236 @@ function getExportRange() {
     }
     return { y, m, ...monthBounds(y, m) };
 }
-function exportPDF() {
+/* ---------- данные отчёта ---------- */
+function reportData() {
     const { y, m, start, end } = getExportRange();
     const list = log.filter(r => r.start >= start && r.start <= end).sort((a, b) => a.start - b.start);
-    if (!list.length) { alert("Нет записей за выбранный период"); return; }
+    if (!list.length) { alert("Нет записей за выбранный период"); return null; }
     const cc = calc();
-    let totalD = 0, totalA = 0, totalB = 0, totalC = 0;
-    const rowsHtml = list.map((r, i) => {
+    const T = { d: 0, a: 0, b: 0, c: 0 };
+    const rows = list.map((r, i) => {
         const c = cc[r.id] || { d: 0, a: 0, b: 0, c: 0 };
-        totalD += c.d; totalA += c.a; totalB += c.b; totalC += c.c;
+        T.d += c.d; T.a += c.a; T.b += c.b; T.c += c.c;
         const special = r.type && r.type !== "work";
-        return `<tr>
-      <td>${i + 1}</td>
-      <td>${dt(r.start)}</td>
-      <td>${special ? TYPE_LABEL[r.type] : tm(r.start)}</td>
-      <td>${special ? "—" : tm(r.end)}</td>
-      <td>${dur(c.d)}</td>
-      <td>${z(c.a)}</td>
-      <td>${z(c.b)}</td>
-      <td>${z(c.c)}</td>
-    </tr>`;
-    }).join("");
-    const w = window.open("", "_blank");
-    if (!w) { alert("Разрешите всплывающие окна"); return; }
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Отчёт ${MONTH_NAMES[m]} ${y}</title>
-    <style>
-      body{font-family:Arial,sans-serif;padding:20px;color:#111;}
-      h1{font-size:20px;margin:0 0 12px;}
-      table{width:100%;border-collapse:collapse;font-size:12px;}
-      th,td{border:1px solid #bbb;padding:6px 8px;text-align:left;}
-      th{background:#f0f4f1;}
-      tfoot td{font-weight:bold;background:#eef5f0;}
-    </style></head><body>
-    <h1>Табель учёта времени — ${MONTH_NAMES[m]} ${y}</h1>
-    <table>
-      <thead><tr><th>№</th><th>Дата</th><th>Начало</th><th>Конец</th><th>За день</th><th>100%</th><th>125%</th><th>150%</th></tr></thead>
-      <tbody>${rowsHtml}</tbody>
-      <tfoot><tr><td colspan="4">Итого</td><td>${dur(totalD)}</td><td>${z(totalA)}</td><td>${z(totalB)}</td><td>${z(totalC)}</td></tr></tfoot>
-    </table>
-    <script>window.onload=function(){window.print();}<\/script>
-    </body></html>`);
-    w.document.close();
+        return [String(i + 1), dt(r.start), special ? TYPE_LABEL[r.type] : tm(r.start), special ? "—" : tm(r.end),
+            dur(c.d), z(c.a), z(c.b), z(c.c)];
+    });
+    return {
+        y, m, list, rows, T, list,
+        title: "Табель учёта времени — " + MONTH_NAMES[m] + " " + y,
+        headers: ["№", "Дата", "Начало", "Конец", "За день", "100%", "125%", "150%"],
+        foot: ["", "Итого", "", "", dur(T.d), z(T.a), z(T.b), z(T.c)],
+        file: "report-" + y + "-" + p2(m + 1)
+    };
 }
-function exportXLSX() {
-    if (typeof XLSX === "undefined") { alert("Библиотека Excel не загружена"); return; }
-    const { y, m, start, end } = getExportRange();
-    const list = log.filter(r => r.start >= start && r.start <= end).sort((a, b) => a.start - b.start);
-    if (!list.length) { alert("Нет записей за выбранный период"); return; }
+
+/* ---------- PDF без библиотек: страницы рисуются на canvas и упаковываются в PDF ---------- */
+function buildReportPDF(d) {
+    /* Всегда ОДИН лист А4: строки сжимаются, а при большом числе записей таблица
+       делится на 2–3 колонки рядом (в компактном виде: без секунд, дата ДД.ММ). */
+    const W = 1240, H = 1754, M = 70, BOTTOM = 90, TOP = 215, HEAD0 = 60, GAP = 28;
+    const FONT = "Arial, Helvetica, sans-serif";
+    const base = [56, 166, 186, 124, 140, 142, 142, 144];           // сумма = W - 2M = 1100
+    const n = d.rows.length;
+    const plan = k => {
+        const per = Math.ceil(n / k), head = k === 1 ? HEAD0 : 40, foot = k === 1 ? 1 : 1.3;
+        return { k, per, head, foot, rowH: (H - BOTTOM - TOP - head) / (per + foot) };
+    };
+    let P = plan(1);
+    for (let k = 1; k <= 3; k++) { P = plan(k); if (P.rowH >= (k === 1 ? 36 : 30)) break; }
+    const k = P.k, compact = k > 1;
+    const rowH = Math.max(12, Math.min(52, Math.floor(P.rowH)));
+    const fs = Math.max(9, Math.min(24, Math.round(rowH * 0.46)));
+    const cmp = v => /^\d+:\d\d:\d\d$/.test(v) ? v.slice(0, v.length - 3) : v;
+    const rows = compact ? d.rows.map(r => [r[0], r[1].slice(0, 5), cmp(r[2]), cmp(r[3]), cmp(r[4]), cmp(r[5]), cmp(r[6]), cmp(r[7])]) : d.rows;
+    const foot = compact ? d.foot.map(cmp) : d.foot;
+    const bw = (W - 2 * M - GAP * (k - 1)) / k;
+    const cbase = compact ? [44, 88, 96, 88, 88, 88, 88, 88] : base;     // в компактном виде колонки ровнее
+    const cSum = cbase.reduce((a, b) => a + b, 0);
+    const cols = cbase.map(c => c * bw / cSum);
+
+    const cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const g = cv.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+    g.textBaseline = "alphabetic";
+    g.fillStyle = "#111"; g.font = `700 46px ${FONT}`;
+    g.fillText(d.title, M, M + 46);
+    g.fillStyle = "#555"; g.font = `400 26px ${FONT}`;
+    g.fillText(`Записей: ${d.list.length} · Всего: ${foot[4]} · Дневная норма: ${fmtNorm(settings.dailyNorm)} ч`, M, M + 96);
+
+    const text = (str, x, y, maxW) => g.fillText(str, x, y, maxW);
+    const pad = Math.max(5, Math.round(fs * 0.5));
+    let bottomY = TOP;
+    for (let j = 0; j < k; j++) {
+        const chunk = rows.slice(j * P.per, (j + 1) * P.per);
+        if (!chunk.length) break;
+        const x0 = M + j * (bw + GAP);
+        let y = TOP;
+        g.fillStyle = "#1f7a4d"; g.fillRect(x0, y, bw, P.head);
+        g.fillStyle = "#fff"; g.font = `700 ${fs}px ${FONT}`; g.textBaseline = "middle";
+        let x = x0;
+        d.headers.forEach((h, ci) => { text(h, x + pad, y + P.head / 2, cols[ci] - pad * 1.4); x += cols[ci]; });
+        y += P.head;
+        const lastRow = k === 1 ? chunk.concat([foot]) : chunk;
+        lastRow.forEach((row, ri) => {
+            const isFoot = k === 1 && ri === lastRow.length - 1;
+            g.fillStyle = isFoot ? "#e1eee5" : ri % 2 ? "#f4f8f5" : "#ffffff";
+            g.fillRect(x0, y, bw, rowH);
+            g.strokeStyle = "#cfd8d2"; g.lineWidth = 1;
+            g.beginPath(); g.moveTo(x0, y + rowH); g.lineTo(x0 + bw, y + rowH); g.stroke();
+            let cx = x0;
+            row.forEach((cell, ci) => {
+                g.font = `${isFoot || ci === 4 ? 700 : 400} ${fs}px ${FONT}`;
+                g.fillStyle = cell === "–" ? "#aaa" : ci === 6 && !isFoot ? "#9a6200" : ci === 7 && !isFoot ? "#b3261e" : "#111";
+                text(cell, cx + pad, y + rowH / 2 + 1, cols[ci] - pad * 1.4);
+                cx += cols[ci];
+            });
+            y += rowH;
+        });
+        g.strokeStyle = "#9db3a6"; g.lineWidth = 2;
+        g.strokeRect(x0, TOP, bw, y - TOP);
+        bottomY = Math.max(bottomY, y);
+    }
+    if (compact) {                           // итоговая полоса на всю ширину
+        const y = bottomY + 10, h = Math.round(rowH * 1.3);
+        g.fillStyle = "#e1eee5"; g.fillRect(M, y, W - 2 * M, h);
+        g.strokeStyle = "#9db3a6"; g.lineWidth = 2; g.strokeRect(M, y, W - 2 * M, h);
+        g.fillStyle = "#111"; g.font = `700 ${Math.max(fs, 16)}px ${FONT}`; g.textBaseline = "middle";
+        text(`Итого: ${foot[4]}   ·   100%: ${foot[5]}   ·   125%: ${foot[6]}   ·   150%: ${foot[7]}`, M + 16, y + h / 2 + 1, W - 2 * M - 32);
+    }
+    g.fillStyle = "#888"; g.font = `400 22px ${FONT}`; g.textBaseline = "alphabetic";
+    g.fillText("Сформировано " + dt(Date.now()), W - M - 270, H - 40);
+
+    const b64 = cv.toDataURL("image/jpeg", 0.92).split(",")[1];
+    const bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return jpegsToPDF([{ bytes, w: W, h: H }]);
+}
+function jpegsToPDF(jpegs) {
+    const PW = 595.28, PH = 841.89;
+    const enc = new TextEncoder(), chunks = [], off = [];
+    let len = 0;
+    const push = x => { const b = typeof x === "string" ? enc.encode(x) : x; chunks.push(b); len += b.length; };
+    const obj = (id, fn) => { off[id] = len; push(id + " 0 obj\n"); fn(); push("\nendobj\n"); };
+    const n = jpegs.length;
+    push("%PDF-1.4\n");
+    obj(1, () => push("<< /Type /Catalog /Pages 2 0 R >>"));
+    obj(2, () => push(`<< /Type /Pages /Kids [${jpegs.map((_, i) => (3 + 3 * i) + " 0 R").join(" ")}] /Count ${n} >>`));
+    jpegs.forEach((j, i) => {
+        const pid = 3 + 3 * i, cid = pid + 1, iid = pid + 2;
+        const content = `q ${PW} 0 0 ${PH} 0 0 cm /Im0 Do Q`;
+        obj(pid, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 ${iid} 0 R >> >> /Contents ${cid} 0 R >>`));
+        obj(cid, () => push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
+        obj(iid, () => {
+            push(`<< /Type /XObject /Subtype /Image /Width ${j.w} /Height ${j.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${j.bytes.length} >>\nstream\n`);
+            push(j.bytes); push("\nendstream");
+        });
+    });
+    const total = 3 + 3 * n, xref = len;
+    push(`xref\n0 ${total}\n0000000000 65535 f \n`);
+    for (let id = 1; id < total; id++) push(String(off[id]).padStart(10, "0") + " 00000 n \n");
+    push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+    const out = new Uint8Array(len);
+    let p = 0;
+    chunks.forEach(c => { out.set(c, p); p += c.length; });
+    return out;
+}
+function bytesToB64(bytes) {
+    let s = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+}
+
+/* ---------- отправка файла: Android (Capacitor) → Web Share → скачивание ---------- */
+async function shareFile(name, mime, base64, title) {
+    const cap = window.Capacitor;
+    const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
+    const P = (cap && cap.Plugins) || {};
+    if (native) {
+        if (!P.Filesystem || !P.Share) {
+            alert("Для отправки файлов установите плагины и пересоберите приложение:\n\nnpm i @capacitor/share @capacitor/filesystem\nnpx cap sync android");
+            return false;
+        }
+        try {
+            const w = await P.Filesystem.writeFile({ path: name, data: base64, directory: "CACHE" });
+            await P.Share.share({ title, text: title, url: w.uri, dialogTitle: "Отправить / сохранить отчёт" });
+            return true;
+        } catch (e) {
+            if (/cancel/i.test(String((e && e.message) || e))) return false;
+            alert("Не удалось открыть меню «Поделиться»: " + ((e && e.message) || e));
+            return false;
+        }
+    }
+    const bin = atob(base64), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const file = new File([bytes], name, { type: mime });
+    try {
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title });
+            return true;
+        }
+    } catch (e) { if (e && e.name === "AbortError") return false; }
+    const url = URL.createObjectURL(file);
+    const a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    return true;
+}
+function closeExportModal() { if ($("export-modal")) $("export-modal").hidden = true; }
+
+async function exportPDF() {
+    const d = reportData();
+    if (!d) return;
+    toast("Готовлю PDF…");
+    await new Promise(r => setTimeout(r, 30));
+    try {
+        const ok = await shareFile(d.file + ".pdf", "application/pdf", bytesToB64(buildReportPDF(d)), d.title);
+        if (ok) { closeExportModal(); toast("PDF готов"); }
+    } catch (e) { alert("Ошибка создания PDF: " + ((e && e.message) || e)); }
+}
+
+/* ---------- печать (браузер): скрытый iframe вместо всплывающего окна ---------- */
+function printReport() {
+    const d = reportData();
+    if (!d) return;
+    const rowsHtml = d.rows.map(r => "<tr>" + r.map(c => `<td>${c}</td>`).join("") + "</tr>").join("");
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${d.title}</title>
+    <style>body{font-family:Arial,sans-serif;padding:20px;color:#111}h1{font-size:20px;margin:0 0 12px}
+    table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #bbb;padding:6px 8px;text-align:left}
+    th{background:#f0f4f1}tfoot td{font-weight:bold;background:#eef5f0}</style></head><body>
+    <h1>${d.title}</h1><table><thead><tr>${d.headers.map(h => `<th>${h}</th>`).join("")}</tr></thead>
+    <tbody>${rowsHtml}</tbody><tfoot><tr>${d.foot.map(c => `<td>${c}</td>`).join("")}</tr></tfoot></table></body></html>`;
+    const f = document.createElement("iframe");
+    f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+    f.onload = () => {
+        try { f.contentWindow.focus(); f.contentWindow.print(); }
+        catch (e) { alert("Печать недоступна. Нажмите «PDF» и распечатайте файл из программы просмотра."); }
+        setTimeout(() => f.remove(), 60000);
+    };
+    document.body.appendChild(f);
+    f.srcdoc = html;
+}
+
+async function exportXLSX() {
+    if (typeof XLSX === "undefined") { alert("Библиотека Excel не загружена (нужен интернет или локальный файл xlsx.full.min.js)"); return; }
+    const d = reportData();
+    if (!d) return;
     const cc = calc();
-    const data = list.map((r, i) => {
+    const data = d.list.map((r, i) => {
         const c = cc[r.id] || { d: 0, a: 0, b: 0, c: 0 };
         return {
-            "№": i + 1,
-            "Дата": dt(r.start),
-            "Начало": tm(r.start),
-            "Конец": tm(r.end),
-            "Тип": TYPE_LABEL[r.type || "work"],
-            "За день": durHM(c.d),
-            "100%": durHM(c.a),
-            "125%": durHM(c.b),
-            "150%": durHM(c.c)
+            "№": i + 1, "Дата": dt(r.start), "Начало": tm(r.start), "Конец": tm(r.end),
+            "Тип": TYPE_LABEL[r.type || "work"], "За день": durHM(c.d),
+            "100%": durHM(c.a), "125%": durHM(c.b), "150%": durHM(c.c)
         };
     });
-    const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Отчёт");
-    XLSX.writeFile(wb, `time-report-${y}-${p2(m + 1)}.xlsx`);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), "Отчёт");
+    const b64 = XLSX.write(wb, { bookType: "xlsx", type: "base64" });
+    const ok = await shareFile(d.file + ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b64, d.title);
+    if (ok) { closeExportModal(); toast("Excel готов"); }
 }
 function importJSON(file) {
     const reader = new FileReader();
@@ -1223,8 +1412,8 @@ function movePill() {
     pill.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
 }
 function setupTabs() {
-    const tabs = { t: "t-screen", h: "h-screen", a: "a-screen", m: "m-screen" };
-    const navs = { t: "n-t", h: "n-h", a: "n-a", m: "n-m" };
+    const tabs = { t: "t-screen", h: "h-screen", a: "a-screen", m: "m-screen", s: "s-screen" };
+    const navs = { t: "n-t", h: "n-h", a: "n-a", m: "n-m", s: "n-s" };
     Object.keys(tabs).forEach(k => {
         const btn = $(navs[k]);
         if (!btn) return;
@@ -1246,8 +1435,9 @@ function setupTabs() {
 
 /* ============================ SETTINGS MODAL ============================ */
 function openSettings() {
-    $("set-daily").value = settings.dailyNorm;
-    $("set-monthly").value = settings.monthlyNorm;
+    $("set-daily").value = fmtNorm(settings.dailyNorm);
+    $("set-monthly").value = fmtNorm(settings.monthlyNorm);
+    $("set-daily").classList.remove("bad"); $("set-monthly").classList.remove("bad");
     $("set-ui-mode").value = settings.uiMode;
     $("set-theme").value = settings.theme;
     $("set-btn-style").value = settings.buttonStyle;
@@ -1260,10 +1450,13 @@ function openSettings() {
 }
 function closeSettings() { $("settings-modal").hidden = true; }
 function saveSettingsFromModal() {
-    const daily = parseFloat($("set-daily").value);
-    const monthly = parseFloat($("set-monthly").value);
-    settings.dailyNorm = daily > 0 ? daily : DEFAULT_SETTINGS.dailyNorm;
-    settings.monthlyNorm = monthly > 0 ? monthly : DEFAULT_SETTINGS.monthlyNorm;
+    const daily = parseNorm($("set-daily").value, 24, true);
+    const monthly = parseNorm($("set-monthly").value, 744, false);
+    $("set-daily").classList.toggle("bad", daily === null);
+    $("set-monthly").classList.toggle("bad", monthly === null);
+    if (daily === null || monthly === null) { toast("Неверная норма. Пример: 8:30"); return; }
+    settings.dailyNorm = daily / 60;
+    settings.monthlyNorm = monthly / 60;
     settings.uiMode = $("set-ui-mode").value === "classic" ? "classic" : "new";
     settings.theme = $("set-theme").value;
     settings.buttonStyle = $("set-btn-style").value;
@@ -1312,7 +1505,7 @@ function setupRipples() {
 
 /* ============================ REORDER: удержание + перетаскивание блоков ============================ */
 const KEY_ORDER = "timeTracker.order.v1";
-const ORDER_CONTAINERS = { "t-screen": "t", "h-screen": "h", "activity-view-container": "a" };
+const ORDER_CONTAINERS = { "t-screen": "t", "h-screen": "h", "s-screen": "s", "activity-view-container": "a" };
 const ORDER_DEFAULT = { a: ["act-stats", "act-main", "act-trend", "act-insights"] };
 let reorderBusy = false;
 
@@ -1335,14 +1528,17 @@ function resetOrder() {
     try { localStorage.removeItem(KEY_ORDER); } catch(e) {}
     applyOrder("t-screen", ORDER_DEFAULT.t);
     applyOrder("h-screen", ORDER_DEFAULT.h);
+    applyOrder("s-screen", ORDER_DEFAULT.s);
     applyOrder("activity-view-container", ORDER_DEFAULT.a);
 }
 
 function setupReorder() {
     ORDER_DEFAULT.t = blockIds($("t-screen"));
     ORDER_DEFAULT.h = blockIds($("h-screen"));
+    ORDER_DEFAULT.s = blockIds($("s-screen"));
     applyOrder("t-screen");
     applyOrder("h-screen");
+    applyOrder("s-screen");
 
     const HOLD = 420, TOL = 9;
     const SKIP = "button, input, select, textarea, a, label";
@@ -1482,11 +1678,234 @@ function setupReorder() {
     document.addEventListener("contextmenu", e => { if (press || drag) e.preventDefault(); });
 }
 
+
+/* ============================ КАЛЬКУЛЯТОР ЗП ============================ */
+const KEY_SAL = "timeTracker.salary.v1";
+const SAL_DEF = { rate: 0, cur: "₪", m125: 125, m150: 150, perDay: 0, sickPct: 0, tax: 0, byMonth: {} };
+let sal = JSON.parse(JSON.stringify(SAL_DEF));
+let salInputsFor = null;
+const SAL_COLORS = { p100: "#2fa36a", p125: "#e0a526", p150: "#e5675a", sick: "#7d6bff", allow: "#4ea1ff", bonus: "#00c9a7",
+    net: "#2fa36a", tax: "#e0a526", ded: "#e5675a" };
+const monthKey = (y, m) => y + "-" + p2(m + 1);
+
+function loadSal() {
+    try { Object.assign(sal, JSON.parse(localStorage.getItem(KEY_SAL) || "{}")); } catch(e) {}
+    sal.byMonth = sal.byMonth || {};
+}
+function saveSal() { try { localStorage.setItem(KEY_SAL, JSON.stringify(sal)); } catch(e) {} }
+
+const num = str => { const v = parseFloat(String(str == null ? "" : str).replace(/\s+/g, "").replace(",", ".")); return isFinite(v) && v >= 0 ? v : 0; };
+function money(v, cur) {
+    return (Math.round(v * 100) / 100).toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "\u00A0" + (cur || sal.cur);
+}
+const plain = v => (Math.round(v * 100) / 100).toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pctNum = v => (Math.round(v * 100) / 100).toLocaleString("ru-RU");
+
+function fillSalInputs(mk) {
+    const set = (id, v) => { $(id).value = v ? String(v).replace(".", ",") : ""; };
+    set("sal-rate", sal.rate);
+    $("sal-cur").value = sal.cur;
+    set("sal-m125", sal.m125); set("sal-m150", sal.m150);
+    set("sal-perday", sal.perDay); set("sal-sick", sal.sickPct); set("sal-tax", sal.tax);
+    const bm = sal.byMonth[mk] || {};
+    set("sal-bonus", bm.bonus); set("sal-deduct", bm.deduct);
+    salInputsFor = mk;
+}
+
+/* итоги месяца: табель берётся из Истории */
+function calcSalary(y, m) {
+    const { start, end } = monthBounds(y, m);
+    const mLog = log.filter(r => r.start >= start && r.start <= end);
+    const cc = calc();
+    let a = 0, b = 0, c = 0;
+    const work = new Set(), sick = new Set(), off = new Set(), hol = new Set();
+    mLog.forEach(r => {
+        const x = cc[r.id];
+        if (x) { a += x.a; b += x.b; c += x.c; }
+        const k = dayKey(r.start);
+        if (r.type === "sick") sick.add(k);
+        else if (r.type === "off") off.add(k);
+        else if (r.type === "holiday") hol.add(k);
+        else if (x && x.d > 0) work.add(k);
+    });
+    const mk = monthKey(y, m), bm = sal.byMonth[mk] || {};
+    const rate = sal.rate || 0;
+    const m125 = (sal.m125 > 0 ? sal.m125 : 125) / 100, m150 = (sal.m150 > 0 ? sal.m150 : 150) / 100;
+    const dayH = normMs() / HOUR;
+    const lines = [];
+    const add = (k, label, detail, amt) => lines.push({ k, label, detail, amt });
+    add("p100", "Часы 100%", `${durHM(a)} ч × ${plain(rate)}`, a / HOUR * rate);
+    if (b > 0) add("p125", "Часы 125%", `${durHM(b)} ч × ${plain(rate * m125)}`, b / HOUR * rate * m125);
+    if (c > 0) add("p150", "Часы 150%", `${durHM(c)} ч × ${plain(rate * m150)}`, c / HOUR * rate * m150);
+    if (sick.size && sal.sickPct > 0) add("sick", "Больничный", `${sick.size} дн. × ${durHM(normMs())} ч × ${pctNum(sal.sickPct)}%`, sick.size * dayH * rate * sal.sickPct / 100);
+    if (work.size && sal.perDay > 0) add("allow", "Доплаты за дни (проезд, питание)", `${work.size} дн. × ${plain(sal.perDay)}`, work.size * sal.perDay);
+    if (bm.bonus > 0) add("bonus", "Премия / прочие начисления", "", bm.bonus);
+    const gross = lines.reduce((t, l) => t + l.amt, 0);
+    const tax = gross * (sal.tax || 0) / 100;
+    const ded = bm.deduct || 0;
+    return { y, m, mk, rate, recs: mLog.length, a, b, c, workDays: work.size, sickDays: sick.size, offDays: off.size,
+        holDays: hol.size, lines, gross, tax, ded, net: gross - tax - ded,
+        title: "Расчётный листок — " + MONTH_NAMES[m] + " " + y };
+}
+
+function renderSheet(S, imported) {
+    const box = $("blk-sal-sheet");
+    if (!box) return;
+    const cells = [
+        ["c0", String(S.workDays), "рабочих дней"],
+        ["c1", durHM(S.a), "часов 100%"],
+        ["c2", durHM(S.b), "часов 125%"],
+        ["c3", durHM(S.c), "часов 150%"],
+        ["c0", String(S.sickDays), "больничных"],
+        ["c0", String(S.holDays + S.offDays), "праздн. / выходн."]
+    ];
+    box.innerHTML = `<div class="sheet-head">
+        <div class="chart-title">Табель из Истории<br><span style="font-weight:600;color:var(--mute);font-size:12px">${MONTH_NAMES[S.m]} ${S.y} · записей: ${S.recs}</span></div>
+        <button class="sal-import${imported ? " spin" : ""}" id="sal-import" type="button"><span>↻</span> Импорт</button>
+      </div>` + (S.recs
+        ? `<div class="sheet-grid">${cells.map((c, i) => `<div class="sheet-cell ${c[0]}" style="--i:${i}"><b>${c[1]}</b><span>${c[2]}</span></div>`).join("")}</div>`
+        : `<div class="sheet-empty">За этот месяц в Истории нет записей.<br>Добавьте смены на вкладке «Таймер» или «Вручную».</div>`);
+}
+
+function renderSalResult(S, silent) {
+    const box = $("blk-sal-result");
+    if (!box) return;
+    if (!(S.rate > 0)) {
+        box.innerHTML = `<div class="act-card sal-card"><div class="sal-need">Введите <b>ставку в час</b>, и здесь появится полный расчёт за месяц.</div></div>`;
+        return;
+    }
+    let i = 0;
+    const row = (cls, l, d, a, sign) => `<div class="sal-row ${cls}" style="--i:${i++}"><div class="l">${l}${d ? `<span class="d">${d}</span>` : ""}</div><div class="a">${sign || ""}${money(a)}</div></div>`;
+    let html = `<div class="act-card sal-card"><div class="chart-title" style="margin-bottom:6px">Расчёт за ${MONTH_NAMES[S.m].toLowerCase()}</div>`;
+    S.lines.forEach(l => { html += row("", l.label, l.detail, l.amt); });
+    html += row("tot", "Начислено (брутто)", "", S.gross);
+    if (S.tax > 0) html += row("minus", "Налоги и взносы", pctNum(sal.tax) + "% от начисленного", S.tax, "−");
+    if (S.ded > 0) html += row("minus", "Прочие удержания", "", S.ded, "−");
+    html += `<div class="sal-net"><div class="t">К выдаче<br>на руки</div><div class="v" id="sal-net-v" data-v="${S.net}" data-fmt="money" data-cur="${sal.cur}">${money(S.net)}</div></div>
+      <div class="sal-note">Ориентировочный расчёт: часы берутся из Истории и делятся на 100% / 125% / 150% по дневной норме ${fmtNorm(settings.dailyNorm)} ч. Праздничные дни входят в часы 100%. Реальные налоги задайте процентом.</div></div>`;
+    box.innerHTML = html;
+    if (!silent) runCountUps(box);
+}
+
+function renderSalChart(S, silent) {
+    const box = $("blk-sal-chart");
+    if (!box) return;
+    if (!(S.rate > 0) || S.gross <= 0) { box.innerHTML = ""; return; }
+    const bar = (parts, total) => {
+        const live = parts.filter(p => p.v > 0);
+        return `<div class="sal-bar">${live.map((p, i) => `<i style="flex:${p.v};background:${p.c};animation-delay:${i * 90}ms" title="${p.l}"></i>`).join("")}</div>` +
+            `<div class="sal-leg">${live.map(p => `<span style="--c:${p.c}">${p.l} <b>${Math.round(p.v / total * 100)}%</b></span>`).join("")}</div>`;
+    };
+    const names = { p100: "100%", p125: "125%", p150: "150%", sick: "Больничный", allow: "Доплаты", bonus: "Премия" };
+    const parts1 = S.lines.map(l => ({ l: names[l.k], v: l.amt, c: SAL_COLORS[l.k] }));
+    const parts2 = [{ l: "На руки", v: Math.max(0, S.net), c: SAL_COLORS.net }, { l: "Налоги", v: S.tax, c: SAL_COLORS.tax }, { l: "Удержания", v: S.ded, c: SAL_COLORS.ded }];
+    box.innerHTML = `<div class="act-card sal-card"><div class="chart-title">Из чего складывается начисление</div>${bar(parts1, S.gross)}` +
+        `<div class="chart-title">Куда уходит начисленное</div>${bar(parts2, parts2.reduce((t, p) => t + p.v, 0) || 1)}</div>`;
+}
+
+function renderSalary(opts = {}) {
+    const y = calCurrentDate.getFullYear(), m = calCurrentDate.getMonth(), mk = monthKey(y, m);
+    if ($("sal-month-label")) $("sal-month-label").textContent = MONTH_NAMES[m] + " " + y;
+    if (salInputsFor !== mk) fillSalInputs(mk);
+    const S = calcSalary(y, m);
+    const boxes = ["blk-sal-sheet", "blk-sal-result", "blk-sal-chart"].map($);
+    boxes.forEach(b => b && b.classList.toggle("no-anim", !!opts.silent));
+    renderSheet(S, opts.imported);
+    renderSalResult(S, opts.silent);
+    renderSalChart(S, opts.silent);
+    return S;
+}
+
+/* расчётный листок → PDF → «Поделиться» */
+function buildSlipPDF(S) {
+    const W = 1240, H = 1754, M = 80, FONT = "Arial, Helvetica, sans-serif";
+    const cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const g = cv.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+    g.textBaseline = "alphabetic"; g.textAlign = "left";
+    g.fillStyle = "#111"; g.font = `700 46px ${FONT}`; g.fillText(S.title, M, M + 46);
+    g.fillStyle = "#555"; g.font = `400 26px ${FONT}`;
+    g.fillText(`Ставка: ${money(S.rate)} в час · дневная норма ${fmtNorm(settings.dailyNorm)} ч`, M, M + 96);
+    g.fillText(`Табель: ${S.workDays} раб. дн. · 100%: ${durHM(S.a)} · 125%: ${durHM(S.b)} · 150%: ${durHM(S.c)}`, M, M + 136);
+    let y = 270;
+    const line = (label, detail, amt, o = {}) => {
+        const h = detail ? 84 : 66;
+        if (o.bg) { g.fillStyle = o.bg; g.fillRect(M, y, W - 2 * M, h); }
+        g.textBaseline = "middle";
+        g.textAlign = "left"; g.fillStyle = o.color || "#111"; g.font = `${o.bold ? 700 : 600} ${o.size || 30}px ${FONT}`;
+        g.fillText(label, M + 20, y + (detail ? h * 0.36 : h / 2));
+        if (detail) { g.fillStyle = "#777"; g.font = `400 23px ${FONT}`; g.fillText(detail, M + 20, y + h * 0.72); }
+        g.textAlign = "right"; g.fillStyle = o.color || "#111"; g.font = `700 ${o.size || 30}px ${FONT}`;
+        g.fillText(amt, W - M - 20, y + h / 2);
+        g.strokeStyle = "#d5ddd8"; g.lineWidth = 1; g.beginPath(); g.moveTo(M, y + h); g.lineTo(W - M, y + h); g.stroke();
+        y += h;
+    };
+    g.strokeStyle = "#1f7a4d"; g.lineWidth = 3; g.beginPath(); g.moveTo(M, 250); g.lineTo(W - M, 250); g.stroke();
+    S.lines.forEach(l => line(l.label, l.detail, money(l.amt)));
+    line("Начислено (брутто)", "", money(S.gross), { bold: true, bg: "#eef5f0" });
+    if (S.tax > 0) line("Налоги и взносы", pctNum(sal.tax) + "% от начисленного", "− " + money(S.tax), { color: "#b3261e" });
+    if (S.ded > 0) line("Прочие удержания", "", "− " + money(S.ded), { color: "#b3261e" });
+    y += 24;
+    g.fillStyle = "#1f7a4d"; g.fillRect(M, y, W - 2 * M, 110);
+    g.textBaseline = "middle"; g.textAlign = "left"; g.fillStyle = "#fff"; g.font = `700 34px ${FONT}`;
+    g.fillText("К выдаче на руки", M + 24, y + 55);
+    g.textAlign = "right"; g.font = `800 44px ${FONT}`; g.fillText(money(S.net), W - M - 24, y + 55);
+    g.textAlign = "left"; g.textBaseline = "alphabetic"; g.fillStyle = "#888"; g.font = `400 22px ${FONT}`;
+    g.fillText("Ориентировочный расчёт · сформировано " + dt(Date.now()), M, H - 40);
+    const b64 = cv.toDataURL("image/jpeg", 0.92).split(",")[1];
+    const bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return jpegsToPDF([{ bytes, w: W, h: H }]);
+}
+async function shareSlip() {
+    const S = calcSalary(calCurrentDate.getFullYear(), calCurrentDate.getMonth());
+    if (!(S.rate > 0)) { toast("Сначала введите ставку в час"); return; }
+    toast("Готовлю листок…");
+    await new Promise(r => setTimeout(r, 30));
+    try {
+        const ok = await shareFile("salary-" + S.mk + ".pdf", "application/pdf", bytesToB64(buildSlipPDF(S)), S.title);
+        if (ok) toast("Расчётный листок готов");
+    } catch(e) { alert("Ошибка создания PDF: " + ((e && e.message) || e)); }
+}
+
+function setupSalary() {
+    loadSal();
+    bindMonthNav("sal-prev", "sal-next");
+    const onInput = () => {
+        sal.rate = num($("sal-rate").value);
+        sal.cur = $("sal-cur").value;
+        sal.m125 = num($("sal-m125").value) || 125;
+        sal.m150 = num($("sal-m150").value) || 150;
+        sal.perDay = num($("sal-perday").value);
+        sal.sickPct = Math.min(100, num($("sal-sick").value));
+        sal.tax = Math.min(100, num($("sal-tax").value));
+        const mk = monthKey(calCurrentDate.getFullYear(), calCurrentDate.getMonth());
+        sal.byMonth[mk] = { bonus: num($("sal-bonus").value), deduct: num($("sal-deduct").value) };
+        saveSal();
+        renderSalary({ silent: true });          // пересчёт при вводе — без анимации
+    };
+    ["sal-rate", "sal-cur", "sal-m125", "sal-m150", "sal-perday", "sal-sick", "sal-tax", "sal-bonus", "sal-deduct"].forEach(id => {
+        const el = $(id);
+        if (!el) return;
+        el.addEventListener(id === "sal-cur" ? "change" : "input", onInput);
+    });
+    const sheet = $("blk-sal-sheet");
+    if (sheet) sheet.addEventListener("click", e => {
+        if (!e.target.closest("#sal-import")) return;
+        const S = renderSalary({ imported: true });
+        toast("Импортировано из Истории: " + S.recs + " " + (S.recs % 10 === 1 && S.recs % 100 !== 11 ? "запись" : "записей"));
+    });
+    if ($("sal-share")) $("sal-share").onclick = shareSlip;
+}
+
 /* ============================ INIT ============================ */
 function init() {
     loadSettings();
     load();
+    if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) document.body.classList.add("is-native");
     setupReorder();
+    setupSalary();
     setupTabs();
     render();
     startClock();
@@ -1574,6 +1993,7 @@ function init() {
     if ($("export-close")) $("export-close").onclick = closeExp;
     if ($("export-pdf-btn")) $("export-pdf-btn").onclick = exportPDF;
     if ($("export-xlsx-btn")) $("export-xlsx-btn").onclick = exportXLSX;
+    if ($("export-print-btn")) $("export-print-btn").onclick = printReport;
 
     if ($("btn-import")) $("btn-import").onclick = () => $("file-import").click();
     if ($("file-import")) $("file-import").onchange = e => {
@@ -1589,6 +2009,28 @@ function init() {
     };
 
     if ($("reset-order")) $("reset-order").onclick = () => { resetOrder(); closeSettings(); toast("Порядок блоков сброшен"); };
+    [["set-daily", 24, true], ["set-monthly", 744, false]].forEach(([id, maxH, compact]) => {
+        const el = $(id);
+        if (!el) return;
+        el.addEventListener("input", () => el.classList.remove("bad"));
+        el.addEventListener("blur", () => {
+            const v = parseNorm(el.value, maxH, compact);
+            if (v === null) el.classList.add("bad");
+            else { el.value = Math.floor(v / 60) + ":" + p2(v % 60); el.classList.remove("bad"); }
+        });
+    });
+    document.querySelectorAll(".colon-btn").forEach(b => {
+        b.addEventListener("pointerdown", e => e.preventDefault());   // не закрывать клавиатуру
+        b.addEventListener("click", () => {
+            const el = $(b.dataset.for);
+            if (!el) return;
+            const a = el.selectionStart ?? el.value.length, z2 = el.selectionEnd ?? a;
+            el.value = el.value.slice(0, a) + ":" + el.value.slice(z2);
+            el.setSelectionRange(a + 1, a + 1);
+            el.focus();
+            el.dispatchEvent(new Event("input"));
+        });
+    });
     if ($("btn-settings")) $("btn-settings").onclick = openSettings;
     if ($("settings-cancel")) $("settings-cancel").onclick = closeSettings;
     if ($("settings-close")) $("settings-close").onclick = closeSettings;

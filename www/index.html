@@ -147,6 +147,51 @@
     </div>
   </section>
 
+  <!-- Salary -->
+  <section class="screen" id="s-screen" hidden>
+    <div class="act-card" id="blk-sal-month" style="padding:10px 14px; margin-bottom:12px;">
+      <div class="act-head" style="margin-bottom:0;">
+        <button class="icon-btn" id="sal-prev" title="Предыдущий месяц">◄</button>
+        <div class="act-title" id="sal-month-label" style="font-size:15px;">—</div>
+        <button class="icon-btn" id="sal-next" title="Следующий месяц">►</button>
+      </div>
+    </div>
+
+    <div class="form sal-form" id="blk-sal-rate" style="margin-bottom:12px;">
+      <div class="sal-title">💰 Ставка и условия</div>
+      <div class="row2">
+        <label>Ставка в час<input type="text" id="sal-rate" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
+        <label>Валюта
+          <select id="sal-cur">
+            <option value="₪">₪ шекель</option><option value="$">$ доллар</option><option value="€">€ евро</option>
+            <option value="£">£ фунт</option><option value="₽">₽ рубль</option><option value="₴">₴ гривна</option>
+          </select>
+        </label>
+      </div>
+      <div class="row2">
+        <label>Оплата «125%», %<input type="text" id="sal-m125" inputmode="decimal" placeholder="125" autocomplete="off"></label>
+        <label>Оплата «150%», %<input type="text" id="sal-m150" inputmode="decimal" placeholder="150" autocomplete="off"></label>
+      </div>
+      <div class="row2">
+        <label>Доплата за рабочий день<input type="text" id="sal-perday" inputmode="decimal" placeholder="0" autocomplete="off"></label>
+        <label>Больничный, % от дня<input type="text" id="sal-sick" inputmode="decimal" placeholder="0" autocomplete="off"></label>
+      </div>
+      <label>Налоги и взносы, % от начисленного<input type="text" id="sal-tax" inputmode="decimal" placeholder="0" autocomplete="off"></label>
+      <div class="sal-sub">Только за выбранный месяц</div>
+      <div class="row2">
+        <label>Премия / прочие начисления<input type="text" id="sal-bonus" inputmode="decimal" placeholder="0" autocomplete="off"></label>
+        <label>Прочие удержания<input type="text" id="sal-deduct" inputmode="decimal" placeholder="0" autocomplete="off"></label>
+      </div>
+    </div>
+
+    <div class="chart-card" id="blk-sal-sheet" style="margin-bottom:12px;"></div>
+    <div id="blk-sal-result" style="margin-bottom:12px;"></div>
+    <div id="blk-sal-chart" style="margin-bottom:12px;"></div>
+    <div class="hist-actions" id="blk-sal-actions">
+      <button id="sal-share" class="hist-act-btn primary">📄 Расчётный листок (PDF)</button>
+    </div>
+  </section>
+
   <!-- Nav -->
   <nav>
     <span class="nav-pill" id="nav-pill"></span>
@@ -154,6 +199,7 @@
     <button id="n-h"><span class="i">☰</span>История</button>
     <button id="n-a"><span class="i">🔥</span>Активность</button>
     <button id="n-m"><span class="i">✎</span>Вручную</button>
+    <button id="n-s"><span class="i">💰</span>ЗП</button>
   </nav>
 
   <!-- Export modal -->
@@ -168,9 +214,11 @@
         <select id="exp-month-select"></select>
       </label>
       <div style="display:grid; gap:10px;">
-        <button id="export-pdf-btn" class="export-opt-btn"><span>📄</span> Печатный PDF-отчёт</button>
-        <button id="export-xlsx-btn" class="export-opt-btn"><span>📊</span> Excel (.xlsx)</button>
+        <button id="export-pdf-btn" class="export-opt-btn"><span>📄</span> PDF — отправить / сохранить</button>
+        <button id="export-print-btn" class="export-opt-btn"><span>🖨️</span> Печать</button>
+        <button id="export-xlsx-btn" class="export-opt-btn"><span>📊</span> Excel (.xlsx) — отправить / сохранить</button>
       </div>
+      <div class="modal-hint">Откроется меню «Поделиться»: можно отправить файл в мессенджер или на почту, сохранить на устройство или открыть в программе, где есть «Печать».</div>
       <button id="export-cancel" class="modal-btn-cancel" style="width:100%;">Закрыть</button>
     </div>
   </div>
@@ -184,13 +232,20 @@
       </div>
       <div class="modal-section-title">Нормы часов</div>
       <div class="row2">
-        <label class="modal-field">Часов в день
-          <input type="number" id="set-daily" min="0.5" max="24" step="0.5">
+        <label class="modal-field">Норма в день
+          <span class="time-field">
+            <input type="text" id="set-daily" inputmode="numeric" placeholder="8:30" autocomplete="off" maxlength="5">
+            <button type="button" class="colon-btn" data-for="set-daily" aria-label="Вставить двоеточие">:</button>
+          </span>
         </label>
-        <label class="modal-field">Часов в месяц
-          <input type="number" id="set-monthly" min="1" max="400" step="1">
+        <label class="modal-field">Норма в месяц
+          <span class="time-field">
+            <input type="text" id="set-monthly" inputmode="numeric" placeholder="182:00" autocomplete="off" maxlength="6">
+            <button type="button" class="colon-btn" data-for="set-monthly" aria-label="Вставить двоеточие">:</button>
+          </span>
         </label>
       </div>
+      <div class="modal-hint">Формат «часы:минуты», например <b>8:30</b> или <b>182:15</b>. Можно и десятичной дробью: 8,5.</div>
       <div class="modal-section-title">Порядок блоков</div>
       <div class="modal-hint">Удерживайте любой блок на экране пальцем (около полсекунды) и перетащите его на новое место.</div>
       <button id="reset-order" class="modal-btn-cancel" type="button">↺ Сбросить порядок блоков</button>
