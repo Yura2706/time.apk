@@ -1436,7 +1436,7 @@ function parseDateCell(v) {
     if (typeof v === "number" && v >= 1) { const t = Math.round((v - 25569) * 864e5), d = new Date(t); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() }; }
     if (v instanceof Date) return { y: v.getFullYear(), m: v.getMonth() + 1, d: v.getDate() };
     const t = String(v == null ? "" : v).trim();
-    let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    let m = t.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})/);
     if (m) return { y: +m[1], m: +m[2], d: +m[3] };
     m = t.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/);
     if (m) { let y = +m[3]; if (y < 100) y += 2000; return { y, m: +m[2], d: +m[1] }; }
@@ -1462,29 +1462,43 @@ function mapType(v) {
 function recordsFromTable(rows) {
     rows = rows.filter(r => Array.isArray(r) && r.some(c => String(c == null ? "" : c).trim() !== ""));
     if (!rows.length) return [];
-    const hdr = rows[0].map(c => String(c == null ? "" : c).toLowerCase().trim());
-    const find = re => hdr.findIndex(x => re.test(x));
-    let di = find(/дат|date|числ/), si = find(/нач|start|from|приход|вход|^с$/), ei = find(/кон|end|^to$|уход|выход|^по$/), ti = find(/^тип|type|вид|статус/);
+    let hi = -1, di = -1, si = -1, ei = -1, ti = -1, gi = -1;
+    for (let i = 0; i < Math.min(rows.length, 12); i++) {              // шапка может быть не первой строкой (заголовок отчёта сверху)
+        const hdr = rows[i].map(c => String(c == null ? "" : c).toLowerCase().trim());
+        const find = re => hdr.findIndex(x => re.test(x));
+        const d0 = find(/дат|date|числ/), s0 = find(/нач|start|from|приход|вход|^с$/), t0 = find(/^тип|type|вид|статус/);
+        if (d0 >= 0 && (s0 >= 0 || t0 >= 0) && !rows[i].some(c => parseDateCell(c))) {
+            hi = i; di = d0; si = s0; ti = t0;
+            ei = find(/кон|end|^to$|уход|выход|^по$/); gi = find(/за\s*день|duration|длит/);
+            break;
+        }
+    }
     let data;
-    if (di >= 0 && (si >= 0 || ti >= 0)) data = rows.slice(1);
+    if (hi >= 0) data = rows.slice(hi + 1);
     else {
         data = rows;
         const r0 = rows.find(r => r.some(c => parseDateCell(c))) || [];
         di = r0.findIndex(c => parseDateCell(c));
         const times = [];
         r0.forEach((c, i) => { if (i !== di && typeof c !== "number" && parseTimeCell(c) !== null) times.push(i); });
-        si = times.length ? times[0] : -1; ei = times.length > 1 ? times[1] : -1; ti = -1;
+        si = times.length ? times[0] : -1; ei = times.length > 1 ? times[1] : -1; ti = -1; gi = -1;
         if (di < 0) return [];
     }
     const out = [];
     data.forEach(r => {
         const d = parseDateCell(r[di]);
         if (!d) return;                                              // шапка, «Итого» и пустые строки пропускаем
-        const type = ti >= 0 ? mapType(r[ti]) : "work";
         const base = new Date(d.y, d.m - 1, d.d).getTime();
         const ss = si >= 0 ? parseTimeCell(r[si]) : null, es = ei >= 0 ? parseTimeCell(r[ei]) : null;
+        let type = ti >= 0 ? mapType(r[ti]) : "work";
+        // в PDF/HTML/TXT-отчётах тип записан прямо в колонке «Начало» («Больничный», «Праздник»)
+        if (ti < 0 && si >= 0 && ss === null && /[a-zа-яё]/i.test(String(r[si] == null ? "" : r[si]))) type = mapType(r[si]);
         let st, en;
         if (type === "off" || type === "sick") { st = base + (ss !== null ? ss : 28800) * 1000; en = st; }
+        else if (type === "holiday" && ss === null) {
+            const gs = gi >= 0 ? parseTimeCell(r[gi]) : null;
+            st = base + 28800000; en = st + (gs ? gs * 1000 : normMs());
+        }
         else if (ss === null) return;
         else {
             st = base + ss * 1000;
@@ -1534,6 +1548,20 @@ function addRecords(recs) {
     log.sort((a, b) => a.start - b.start);
     return { added, dup };
 }
+/* кодировка: UTF-8 → UTF-16 (с BOM) → Windows-1251 (русский Excel сохраняет CSV именно так) */
+function decodeText(buf) {
+    const u = new Uint8Array(buf);
+    if (u[0] === 0xFF && u[1] === 0xFE) return new TextDecoder("utf-16le").decode(buf);
+    if (u[0] === 0xFE && u[1] === 0xFF) return new TextDecoder("utf-16be").decode(buf);
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+    catch (e) { try { return new TextDecoder("windows-1251").decode(buf); } catch (e2) { return new TextDecoder().decode(buf); } }
+}
+/* CSV/TSV, а если разделителей нет (текстовый отчёт .txt) — колонки по 2+ пробелам */
+function tableFromText(text) {
+    const rows = parseDelimited(text);
+    if (rows.some(r => r.length > 1)) return rows;
+    return text.replace(/^\uFEFF/, "").split(/\r?\n/).map(l => l.split(/\t|\s{2,}/).map(c => c.trim()).filter(Boolean));
+}
 /* что внутри файла → {records, extra} */
 async function readImportFile(file) {
     const ext = (file.name.split(".").pop() || "").toLowerCase();
@@ -1545,7 +1573,7 @@ async function readImportFile(file) {
         wb.SheetNames.forEach(n => { recs = recs.concat(recordsFromTable(XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: "" }))); });
         return { records: recs };
     }
-    const text = await file.text();
+    const text = decodeText(await file.arrayBuffer());
     if (ext === "json" || /^\s*[\[{]/.test(text)) {
         const data = JSON.parse(text.replace(/^\uFEFF/, ""));
         const list = Array.isArray(data) ? data : Array.isArray(data.log) ? data.log : null;
@@ -1557,7 +1585,7 @@ async function readImportFile(file) {
         return { records: list, extra: Array.isArray(data) ? null : data };
     }
     if (ext === "html" || ext === "htm" || /<table/i.test(text)) return { records: recordsFromTable(tableFromHtml(text)) };
-    return { records: recordsFromTable(parseDelimited(text)) };       // csv / tsv / txt
+    return { records: recordsFromTable(tableFromText(text)) };        // csv / tsv / txt
 }
 async function importFile(file) {
     try {
