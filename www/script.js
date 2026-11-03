@@ -5,7 +5,7 @@ const DEFAULT_SETTINGS = {
     dailyNorm: 8.5, monthlyNorm: 182, firstDayOfWeek: 1,
     activityStyle: "calendar", theme: "auto",
     buttonStyle: "electric", borderStyle: "classic",
-    clockStyle: "electric", clockFormat: "24", notifyEnable: false,
+    clockStyle: "electric", notifyEnable: false,
     uiMode: "new", salaryEnabled: true
 };
 let settings = { ...DEFAULT_SETTINGS };
@@ -99,7 +99,6 @@ function loadSettings() {
             buttonStyle: s.buttonStyle || DEFAULT_SETTINGS.buttonStyle,
             borderStyle: s.borderStyle || DEFAULT_SETTINGS.borderStyle,
             clockStyle: s.clockStyle || DEFAULT_SETTINGS.clockStyle,
-            clockFormat: s.clockFormat || DEFAULT_SETTINGS.clockFormat,
             notifyEnable: !!s.notifyEnable,
             uiMode: s.uiMode === "classic" ? "classic" : "new",
             salaryEnabled: s.salaryEnabled !== false
@@ -1156,7 +1155,7 @@ function reportData() {
         T.d += c.d; T.a += c.a; T.b += c.b; T.c += c.c;
         const special = r.type && r.type !== "work";
         return [String(i + 1), dt(r.start), special ? TYPE_LABEL[r.type] : tm(r.start), special ? "—" : tm(r.end),
-            dur(c.d), z(c.a), z(c.b), z(c.c)];
+                dur(c.d), z(c.a), z(c.b), z(c.c)];
     });
     return {
         y, m, list, rows, T, list,
@@ -1637,7 +1636,10 @@ function setupTabs() {
 }
 
 /* ============================ SETTINGS MODAL ============================ */
-function openSettings() {
+/* ---------- окно настроек ---------- */
+let settingsSnapshot = null;                       // копия настроек на момент открытия — для отмены предпросмотра
+
+function fillSettingsControls() {
     $("set-daily").value = fmtNorm(settings.dailyNorm);
     $("set-monthly").value = fmtNorm(settings.monthlyNorm);
     $("set-daily").classList.remove("bad"); $("set-monthly").classList.remove("bad");
@@ -1650,9 +1652,95 @@ function openSettings() {
     $("set-first-day").value = settings.firstDayOfWeek;
     $("set-notify").checked = settings.notifyEnable;
     $("set-salary").checked = settings.salaryEnabled;
-    $("settings-modal").hidden = false;
+    document.querySelectorAll("#settings-modal select[data-seg]").forEach(sel => sel._refresh && sel._refresh());
 }
-function closeSettings() { $("settings-modal").hidden = true; }
+function openSettings() {
+    settingsSnapshot = { ...settings };
+    fillSettingsControls();
+    $("settings-modal").hidden = false;
+    const body = $("set-body");
+    if (body) { body.style.scrollBehavior = "auto"; body.scrollTop = 0; body.style.scrollBehavior = ""; }
+    markSettingsChip();
+}
+/* commit === true — настройки сохранены; иначе откатываем предпросмотр темы и стилей */
+function closeSettings(commit) {
+    if (commit !== true && settingsSnapshot) { Object.assign(settings, settingsSnapshot); applyUIStyles(); }
+    settingsSnapshot = null;
+    $("settings-modal").hidden = true;
+}
+/* тема и стили применяются сразу, пока окно открыто; «Отмена» всё вернёт */
+function previewSettings() {
+    if (!settingsSnapshot) return;
+    settings.theme = $("set-theme").value;
+    settings.uiMode = $("set-ui-mode").value === "classic" ? "classic" : "new";
+    settings.buttonStyle = $("set-btn-style").value;
+    settings.borderStyle = $("set-border-style").value;
+    settings.clockStyle = $("set-clock-style").value;
+    applyUIStyles();
+}
+function markSettingsChip() {
+    const body = $("set-body"), nav = $("set-nav");
+    if (!body || !nav) return;
+    const secs = [...body.querySelectorAll(".set-sec")];
+    const top = body.getBoundingClientRect().top;
+    let cur = secs[0] && secs[0].id;
+    secs.forEach(sec => { if (sec.getBoundingClientRect().top - top < 90) cur = sec.id; });
+    if (body.scrollTop + body.clientHeight >= body.scrollHeight - 4 && secs.length) cur = secs[secs.length - 1].id;
+    nav.querySelectorAll(".set-chip").forEach(ch => {
+        const on = ch.dataset.go === cur;
+        if (on && !ch.classList.contains("on")) nav.scrollTo({ left: ch.offsetLeft - (nav.clientWidth - ch.offsetWidth) / 2, behavior: "smooth" });
+        ch.classList.toggle("on", on);
+    });
+}
+function resetAllSettings() {
+    if (!confirm("Сбросить все настройки к значениям по умолчанию?\nЗаписи и данные ЗП не затрагиваются.")) return;
+    Object.assign(settings, DEFAULT_SETTINGS);
+    saveSettings();
+    settingsSnapshot = { ...settings };
+    fillSettingsControls();
+    applyUIStyles();
+    movePill();
+    milestoneFor = undefined;
+    render();
+    toast("Настройки сброшены");
+}
+/* выпадающие списки data-seg превращаем в сегменты; сам <select> остаётся источником значения */
+function setupSettingsUI() {
+    document.querySelectorAll("#settings-modal select[data-seg]").forEach(sel => {
+        const box = document.createElement("div");
+        box.className = "seg" + (sel.dataset.seg === "grid" ? " grid" : "");
+        box.setAttribute("role", "radiogroup");
+        [...sel.options].forEach(o => {
+            const b = document.createElement("button");
+            b.type = "button"; b.className = "seg-btn"; b.dataset.v = o.value; b.textContent = o.textContent;
+            b.setAttribute("role", "radio");
+            b.addEventListener("click", () => { if (sel.value !== o.value) { sel.value = o.value; sel.dispatchEvent(new Event("change")); } });
+            box.appendChild(b);
+        });
+        sel.insertAdjacentElement("afterend", box);
+        let help = null;
+        if ([...sel.options].some(o => o.dataset.desc)) {
+            help = document.createElement("div");
+            help.className = "set-help";
+            box.insertAdjacentElement("afterend", help);
+        }
+        sel._refresh = () => {
+            box.querySelectorAll(".seg-btn").forEach(b => { const on = b.dataset.v === sel.value; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
+            if (help) { const o = sel.options[sel.selectedIndex]; help.textContent = (o && o.dataset.desc) || ""; }
+        };
+        sel.addEventListener("change", () => { sel._refresh(); previewSettings(); });
+        sel._refresh();
+    });
+    const nav = $("set-nav"), body = $("set-body");
+    if (nav) nav.querySelectorAll(".set-chip").forEach(ch => ch.addEventListener("click", () => {
+        const t = $(ch.dataset.go);
+        if (t && body) body.scrollTo({ top: t.offsetTop - body.offsetTop - 4, behavior: "smooth" });
+    }));
+    if (body) body.addEventListener("scroll", markSettingsChip, { passive: true });
+    if ($("set-reset-all")) $("set-reset-all").onclick = resetAllSettings;
+    if ($("set-open-export")) $("set-open-export").onclick = () => { closeSettings(); $("btn-export").click(); };
+    if ($("set-open-import")) $("set-open-import").onclick = () => { closeSettings(); $("btn-import").click(); };
+}
 function saveSettingsFromModal() {
     const daily = parseNorm($("set-daily").value, 24, true);
     const monthly = parseNorm($("set-monthly").value, 744, false);
@@ -1675,7 +1763,7 @@ function saveSettingsFromModal() {
     }
     saveSettings();
     if (!settings.salaryEnabled && $("s-screen") && !$("s-screen").hidden) $("n-t").click();   // вкладка ЗП скрыта — уходим с неё
-    closeSettings();
+    closeSettings(true);
     movePill();
     milestoneFor = undefined;   // нормы могли измениться — пересчитать вехи без салюта
     render();
@@ -1824,7 +1912,7 @@ function setupReorder() {
         buzz();
         const rect = p.item.getBoundingClientRect();
         drag = { item: p.item, container: p.container, id: p.id, y: p.cy, grab: p.cy - rect.top,
-            scroller: p.container.closest(".screen"), raf: 0 };
+                 scroller: p.container.closest(".screen"), raf: 0 };
         reorderBusy = true;
         document.body.classList.add("dragging");
         p.container.classList.add("reordering");
@@ -1892,7 +1980,7 @@ const SAL_DEF = { rate: 0, cur: "₪", m125: 125, m150: 150, perDay: 0, sickPct:
 let sal = JSON.parse(JSON.stringify(SAL_DEF));
 let salInputsFor = null;
 const SAL_COLORS = { p100: "#2fa36a", p125: "#e0a526", p150: "#e5675a", sick: "#7d6bff", allow: "#4ea1ff", bonus: "#00c9a7",
-    net: "#2fa36a", tax: "#e0a526", ded: "#e5675a" };
+                     net: "#2fa36a", tax: "#e0a526", ded: "#e5675a" };
 const monthKey = (y, m) => y + "-" + p2(m + 1);
 
 function loadSal() {
@@ -1951,8 +2039,8 @@ function calcSalary(y, m) {
     const tax = gross * (sal.tax || 0) / 100;
     const ded = bm.deduct || 0;
     return { y, m, mk, rate, recs: mLog.length, a, b, c, workDays: work.size, sickDays: sick.size, offDays: off.size,
-        holDays: hol.size, lines, gross, tax, ded, net: gross - tax - ded,
-        title: "Расчётный листок — " + MONTH_NAMES[m] + " " + y };
+             holDays: hol.size, lines, gross, tax, ded, net: gross - tax - ded,
+             title: "Расчётный листок — " + MONTH_NAMES[m] + " " + y };
 }
 
 function renderSheet(S, imported) {
@@ -2001,7 +2089,7 @@ function renderSalChart(S, silent) {
     const bar = (parts, total) => {
         const live = parts.filter(p => p.v > 0);
         return `<div class="sal-bar">${live.map((p, i) => `<i style="flex:${p.v};background:${p.c};animation-delay:${i * 90}ms" title="${p.l}"></i>`).join("")}</div>` +
-            `<div class="sal-leg">${live.map(p => `<span style="--c:${p.c}">${p.l} <b>${Math.round(p.v / total * 100)}%</b></span>`).join("")}</div>`;
+               `<div class="sal-leg">${live.map(p => `<span style="--c:${p.c}">${p.l} <b>${Math.round(p.v / total * 100)}%</b></span>`).join("")}</div>`;
     };
     const names = { p100: "100%", p125: "125%", p150: "150%", sick: "Больничный", allow: "Доплаты", bonus: "Премия" };
     const parts1 = S.lines.map(l => ({ l: names[l.k], v: l.amt, c: SAL_COLORS[l.k] }));
@@ -2218,7 +2306,7 @@ function init() {
         log = []; startTs = null; save(); render();
     };
 
-    if ($("reset-order")) $("reset-order").onclick = () => { resetOrder(); closeSettings(); toast("Порядок блоков сброшен"); };
+    if ($("reset-order")) $("reset-order").onclick = () => { resetOrder(); toast("Порядок блоков сброшен"); };
     [["set-daily", 24, true], ["set-monthly", 744, false]].forEach(([id, maxH, compact]) => {
         const el = $(id);
         if (!el) return;
@@ -2241,9 +2329,10 @@ function init() {
             el.dispatchEvent(new Event("input"));
         });
     });
+    setupSettingsUI();
     if ($("btn-settings")) $("btn-settings").onclick = openSettings;
-    if ($("settings-cancel")) $("settings-cancel").onclick = closeSettings;
-    if ($("settings-close")) $("settings-close").onclick = closeSettings;
+    if ($("settings-cancel")) $("settings-cancel").onclick = () => closeSettings();
+    if ($("settings-close")) $("settings-close").onclick = () => closeSettings();
     if ($("settings-save")) $("settings-save").onclick = saveSettingsFromModal;
 
     if ($("edit-close")) $("edit-close").onclick = closeEdit;

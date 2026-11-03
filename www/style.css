@@ -1020,3 +1020,112 @@ body.no-salary #n-s, body.no-salary #s-screen { display: none !important; }
 .export-grid .export-opt-btn { padding: 11px 10px; font-size: 13.5px; font-weight: 700; gap: 8px; }
 .export-wide { grid-column: span 2; }
 .hist-hint { text-align: center; font-size: 11.5px; color: var(--mute); line-height: 1.4; margin-top: 2px; }
+
+/* =====================================================================
+   Окно настроек
+   ===================================================================== */
+.set-card { padding: 0; gap: 0; overflow: hidden; max-width: 480px; max-height: min(92vh, 780px); }
+.set-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 6px; flex: none; }
+.set-head h3 { margin: 0; font-size: 19px; font-weight: 800; }
+
+/* быстрые переходы по разделам */
+.set-nav { display: flex; gap: 6px; overflow-x: auto; padding: 8px 18px 10px; flex: none; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+           border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.set-nav::-webkit-scrollbar { display: none; }
+.set-chip {
+    flex: none; border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 60%, transparent); color: var(--mute);
+    border-radius: 99px; padding: 6px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    transition: background .2s, color .2s, border-color .2s, transform .12s;
+}
+.set-chip:active { transform: scale(.94); }
+.set-chip.on { color: var(--go2); border-color: color-mix(in srgb, var(--go2) 55%, transparent); background: color-mix(in srgb, var(--go) 18%, transparent); }
+
+.set-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 18px 18px; display: grid; gap: 14px; align-content: start; scroll-behavior: smooth; -webkit-overflow-scrolling: touch; }
+.set-sec {
+    display: grid; gap: 14px; padding: 14px; border-radius: 18px; scroll-margin-top: 4px;
+    background: color-mix(in srgb, var(--bg) 55%, transparent); border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+}
+.set-sec-head { display: flex; align-items: center; gap: 12px; }
+.set-ico {
+    width: 36px; height: 36px; flex: none; border-radius: 12px; display: grid; place-items: center; font-size: 18px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--go2) 28%, transparent), color-mix(in srgb, var(--go) 12%, transparent));
+    border: 1px solid color-mix(in srgb, var(--go2) 30%, transparent);
+}
+.set-sec-title { font-size: 15px; font-weight: 800; line-height: 1.2; }
+.set-sec-sub { font-size: 12px; color: var(--mute); margin-top: 2px; line-height: 1.3; }
+.set-divider { font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--mute);
+               display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.set-divider::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--line) 80%, transparent); }
+
+.set-field { display: grid; gap: 7px; min-width: 0; }
+.set-label { font-size: 12.5px; font-weight: 700; color: var(--mute); }
+.set-help { font-size: 12px; line-height: 1.45; color: var(--mute); }
+.set-help b { color: var(--ink); }
+.set-help:empty { display: none; }
+.set-field > .set-help { margin-top: -1px; }
+
+/* сегменты вместо выпадающих списков */
+select[data-seg] { display: none; }
+.seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: color-mix(in srgb, var(--line) 55%, transparent); }
+.seg.grid { display: grid; grid-template-columns: 1fr 1fr; }
+.seg-btn {
+    flex: 1; min-width: 0; border: 0; border-radius: 11px; padding: 9px 6px; font-size: 13px; font-weight: 700; cursor: pointer;
+    background: transparent; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: background .22s, color .22s, box-shadow .22s, transform .12s;
+}
+.seg-btn:active { transform: scale(.95); }
+.seg-btn.on {
+    color: #fff; background: linear-gradient(135deg, var(--go2), var(--go));
+    box-shadow: 0 3px 12px color-mix(in srgb, var(--go) 45%, transparent);
+}
+
+/* переключатели */
+.set-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; cursor: pointer;
+    padding: 11px 12px; border-radius: 14px; background: color-mix(in srgb, var(--card) 60%, transparent); border: 1px solid var(--line);
+}
+.set-row-txt { display: grid; gap: 2px; min-width: 0; }
+.set-row-txt b { font-size: 14px; font-weight: 700; }
+.set-row-txt small { font-size: 12px; color: var(--mute); line-height: 1.35; }
+.switch { position: relative; width: 48px; height: 29px; flex: none; }
+.switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 2; }
+.switch i { position: absolute; inset: 0; border-radius: 99px; background: color-mix(in srgb, var(--mute) 40%, var(--line)); transition: background .25s; }
+.switch i::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 23px; height: 23px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .35); transition: transform .28s cubic-bezier(.34, 1.56, .64, 1);
+}
+.switch input:checked + i { background: linear-gradient(135deg, var(--go2), var(--go)); }
+.switch input:checked + i::after { transform: translateX(19px); }
+.switch input:focus-visible + i { outline: 2px solid var(--neon); outline-offset: 2px; }
+
+/* кнопки раздела «Данные» */
+.set-btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.set-btn {
+    border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; font-size: 13.5px; font-weight: 700; cursor: pointer; width: 100%;
+    background: color-mix(in srgb, var(--card) 70%, transparent); color: var(--ink); transition: transform .12s, background .2s, border-color .2s;
+}
+.set-btn:active { transform: scale(.97); }
+.set-btn:hover { border-color: color-mix(in srgb, var(--go2) 50%, transparent); }
+.set-btn.danger { color: var(--stop); border-color: color-mix(in srgb, var(--stop) 40%, transparent); background: color-mix(in srgb, var(--stop) 8%, transparent); }
+.set-btn.danger:hover { background: color-mix(in srgb, var(--stop) 16%, transparent); border-color: var(--stop); }
+
+/* нижняя панель всегда на виду */
+.set-foot {
+    display: flex; gap: 10px; flex: none; padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+    background: color-mix(in srgb, var(--card) 92%, transparent);
+}
+@media (max-height: 640px) { .set-sec { padding: 12px; gap: 12px; } .set-ico { width: 32px; height: 32px; } }
+
+/* поля ввода внутри карточек настроек */
+.set-sec .row2 { gap: 10px; }
+.set-sec .row2 > .set-field { min-width: 0; }
+.set-field .time-field { min-width: 0; }
+.set-field input[type="text"] {
+    font-size: 16px; font-weight: 800; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 6px; width: 100%; min-width: 0; color-scheme: dark light;
+    transition: border-color .2s, box-shadow .2s;
+}
+.set-field input[type="text"]:focus { border-color: var(--go2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--go2) 22%, transparent); outline: none; }
+.set-field input.bad { border-color: var(--stop) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--stop) 22%, transparent); animation: shake .35s; }
+.seg-btn { padding: 9px 3px; font-size: 12.5px; }

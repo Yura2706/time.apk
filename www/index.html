@@ -105,14 +105,14 @@
     <div class="chart-card" id="day-chart" hidden></div>
     <div class="sum" id="blk-sum"><span id="cnt"></span><span id="total"></span></div>
     <div id="blk-table">
-      <div class="wrap">
-        <table id="tbl">
-          <thead><tr><th>№</th><th>Число</th><th>Начало</th><th>Конец</th><th>За день</th><th>100%</th><th>125%</th><th>150%</th><th></th></tr></thead>
-          <tbody id="rows"></tbody>
-          <tfoot id="foot"></tfoot>
-        </table>
-      </div>
-      <div id="empty" style="text-align:center; color:var(--mute); padding:20px;"></div>
+    <div class="wrap">
+      <table id="tbl">
+        <thead><tr><th>№</th><th>Число</th><th>Начало</th><th>Конец</th><th>За день</th><th>100%</th><th>125%</th><th>150%</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+        <tfoot id="foot"></tfoot>
+      </table>
+    </div>
+    <div id="empty" style="text-align:center; color:var(--mute); padding:20px;"></div>
     </div>
     <div class="hist-actions" id="blk-actions">
       <div class="hist-grid">
@@ -231,89 +231,132 @@
 
   <!-- Settings modal -->
   <div class="modal-overlay" id="settings-modal" hidden>
-    <div class="modal-card">
-      <div class="modal-head">
-        <h3>Настройки</h3>
-        <button class="modal-close" id="settings-close">×</button>
+    <div class="modal-card set-card" role="dialog" aria-modal="true" aria-labelledby="set-title">
+      <div class="set-head">
+        <h3 id="set-title">Настройки</h3>
+        <button class="modal-close" id="settings-close" aria-label="Закрыть">×</button>
       </div>
-      <div class="modal-section-title">Нормы часов</div>
-      <div class="row2">
-        <label class="modal-field">Норма в день
-          <span class="time-field">
-            <input type="text" id="set-daily" inputmode="numeric" placeholder="8:30" autocomplete="off" maxlength="5">
-            <button type="button" class="colon-btn" data-for="set-daily" aria-label="Вставить двоеточие">:</button>
-          </span>
-        </label>
-        <label class="modal-field">Норма в месяц
-          <span class="time-field">
-            <input type="text" id="set-monthly" inputmode="numeric" placeholder="182:00" autocomplete="off" maxlength="6">
-            <button type="button" class="colon-btn" data-for="set-monthly" aria-label="Вставить двоеточие">:</button>
-          </span>
-        </label>
+      <div class="set-nav" id="set-nav" role="toolbar" aria-label="Разделы настроек">
+        <button type="button" class="set-chip on" data-go="set-sec-time">⏱ Время</button>
+        <button type="button" class="set-chip" data-go="set-sec-look">🎨 Вид</button>
+        <button type="button" class="set-chip" data-go="set-sec-activity">📊 Активность</button>
+        <button type="button" class="set-chip" data-go="set-sec-modules">🔔 Модули</button>
+        <button type="button" class="set-chip" data-go="set-sec-data">🗂 Данные</button>
       </div>
-      <div class="modal-hint">Формат «часы:минуты», например <b>8:30</b> или <b>182:15</b>. Можно и десятичной дробью: 8,5.</div>
-      <div class="modal-section-title">Порядок блоков</div>
-      <div class="modal-hint">Удерживайте любой блок на экране пальцем (около полсекунды) и перетащите его на новое место.</div>
-      <button id="reset-order" class="modal-btn-cancel" type="button">↺ Сбросить порядок блоков</button>
-      <div class="modal-section-title">Оформление</div>
-      <label class="modal-field">Режим интерфейса
-        <select id="set-ui-mode">
-          <option value="new">Новый — анимации и графики</option>
-          <option value="classic">Старый — простой, без эффектов</option>
-        </select>
-      </label>
-      <label class="modal-field">Тема
-        <select id="set-theme">
-          <option value="auto">Авто</option>
-          <option value="light">Светлая</option>
-          <option value="dark">Тёмная</option>
-        </select>
-      </label>
-      <label class="modal-field">Стиль кнопки таймера
-        <select id="set-btn-style">
-          <option value="electric">Electric</option>
-          <option value="classic">Classic</option>
-        </select>
-      </label>
-      <label class="modal-field">Стиль границ карточек
-        <select id="set-border-style">
-          <option value="classic">Classic</option>
-          <option value="electric">Electric</option>
-        </select>
-      </label>
-      <label class="modal-field">Стиль верхних часов
-        <select id="set-clock-style">
-          <option value="electric">Electric</option>
-          <option value="classic">Classic</option>
-          <option value="minimal">Minimal</option>
-        </select>
-      </label>
-      <div class="modal-section-title">Активность</div>
-      <label class="modal-field">Вид
-        <select id="set-activity-style">
-          <option value="calendar">Календарь</option>
-          <option value="heatmap">Heatmap</option>
-          <option value="cards">Карточки недель</option>
-          <option value="donut">Donut</option>
-        </select>
-      </label>
-      <label class="modal-field">Первый день недели
-        <select id="set-first-day">
-          <option value="1">Понедельник</option>
-          <option value="0">Воскресенье</option>
-        </select>
-      </label>
-      <div class="modal-section-title">Уведомления</div>
-      <label class="radio-row" style="justify-content:space-between;">
-        <span>Звук и уведомления о вехах</span>
-        <input type="checkbox" id="set-notify">
-      </label>
-      <div class="modal-section-title">Модули</div>
-      <label class="radio-row" style="justify-content:space-between;">
-        <span>Калькулятор ЗП (вкладка «ЗП»)</span>
-        <input type="checkbox" id="set-salary">
-      </label>
-      <div class="modal-btns">
+
+      <div class="set-body" id="set-body">
+
+        <section class="set-sec" id="set-sec-time">
+          <div class="set-sec-head"><span class="set-ico">⏱</span><div><div class="set-sec-title">Рабочее время</div><div class="set-sec-sub">Нормы, от которых считаются 100%, 125% и 150%</div></div></div>
+          <div class="row2">
+            <div class="set-field">
+              <label class="set-label" for="set-daily">Норма в день</label>
+              <span class="time-field">
+                <input type="text" id="set-daily" inputmode="numeric" placeholder="8:30" autocomplete="off" maxlength="5">
+                <button type="button" class="colon-btn" data-for="set-daily" aria-label="Вставить двоеточие">:</button>
+              </span>
+            </div>
+            <div class="set-field">
+              <label class="set-label" for="set-monthly">Норма в месяц</label>
+              <span class="time-field">
+                <input type="text" id="set-monthly" inputmode="numeric" placeholder="182:00" autocomplete="off" maxlength="6">
+                <button type="button" class="colon-btn" data-for="set-monthly" aria-label="Вставить двоеточие">:</button>
+              </span>
+            </div>
+          </div>
+          <div class="set-help">Формат «часы:минуты», например <b>8:30</b> или <b>182:15</b>; можно и дробью: 8,5. Время сверх дневной нормы — переработка: первые 2 часа считаются как 125%, дальше — 150%.</div>
+        </section>
+
+        <section class="set-sec" id="set-sec-look">
+          <div class="set-sec-head"><span class="set-ico">🎨</span><div><div class="set-sec-title">Внешний вид</div><div class="set-sec-sub">Тема, анимации и стиль элементов</div></div></div>
+          <div class="set-field">
+            <div class="set-label">Тема</div>
+            <select id="set-theme" data-seg="">
+              <option value="auto">Авто</option>
+              <option value="light">Светлая</option>
+              <option value="dark">Тёмная</option>
+            </select>
+          </div>
+          <div class="set-field">
+            <div class="set-label">Режим интерфейса</div>
+            <select id="set-ui-mode" data-seg="">
+              <option value="new" data-desc="Анимации, графики, живой фон и эффекты.">✨ Новый</option>
+              <option value="classic" data-desc="Простой вид без анимаций и дополнительных графиков — быстрее на слабых телефонах.">Старый</option>
+            </select>
+          </div>
+          <div class="set-divider">Стиль элементов</div>
+          <div class="set-field">
+            <div class="set-label">Кнопка таймера</div>
+            <select id="set-btn-style" data-seg="">
+              <option value="electric">⚡ Неон</option>
+              <option value="classic">Классика</option>
+            </select>
+          </div>
+          <div class="set-field">
+            <div class="set-label">Рамки карточек</div>
+            <select id="set-border-style" data-seg="">
+              <option value="classic">Обычные</option>
+              <option value="electric">⚡ Неон</option>
+            </select>
+          </div>
+          <div class="set-field">
+            <div class="set-label">Верхние часы</div>
+            <select id="set-clock-style" data-seg="">
+              <option value="electric">⚡ Неон</option>
+              <option value="classic">Классика</option>
+              <option value="minimal">Минимум</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="set-sec" id="set-sec-activity">
+          <div class="set-sec-head"><span class="set-ico">📊</span><div><div class="set-sec-title">Вкладка «Активность»</div><div class="set-sec-sub">Как показывать отработанные часы</div></div></div>
+          <div class="set-field">
+            <div class="set-label">Вид</div>
+            <select id="set-activity-style" data-seg="grid">
+              <option value="calendar" data-desc="Дни месяца с отработанными часами.">📅 Календарь</option>
+              <option value="heatmap" data-desc="Цветная сетка: чем ярче, тем больше часов.">🔥 Тепловая карта</option>
+              <option value="cards" data-desc="Карточки недель с прогрессом и днями.">🗂 Недели</option>
+              <option value="donut" data-desc="Доли 100%, 125% и 150% за месяц.">🍩 Кольцо</option>
+            </select>
+          </div>
+          <div class="set-field">
+            <div class="set-label">Неделя начинается с</div>
+            <select id="set-first-day" data-seg="">
+              <option value="1">Понедельника</option>
+              <option value="0">Воскресенья</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="set-sec" id="set-sec-modules">
+          <div class="set-sec-head"><span class="set-ico">🔔</span><div><div class="set-sec-title">Уведомления и модули</div><div class="set-sec-sub">Что включено в приложении</div></div></div>
+          <label class="set-row">
+            <span class="set-row-txt"><b>Сигнал о вехах</b><small>Звук и уведомление, когда набрано 100%, 125% и 150% дневной нормы</small></span>
+            <span class="switch"><input type="checkbox" id="set-notify"><i></i></span>
+          </label>
+          <label class="set-row">
+            <span class="set-row-txt"><b>Калькулятор зарплаты</b><small>Показывает вкладку «ЗП» в нижнем меню</small></span>
+            <span class="switch"><input type="checkbox" id="set-salary"><i></i></span>
+          </label>
+        </section>
+
+        <section class="set-sec" id="set-sec-data">
+          <div class="set-sec-head"><span class="set-ico">🗂</span><div><div class="set-sec-title">Данные и порядок</div><div class="set-sec-sub">Резервные копии и сброс</div></div></div>
+          <div class="set-help">Все записи хранятся только на этом устройстве. Делайте резервную копию: «Экспорт» → «Резервная копия (JSON)».</div>
+          <div class="set-btn-grid">
+            <button type="button" class="set-btn" id="set-open-export">📤 Экспорт</button>
+            <button type="button" class="set-btn" id="set-open-import">📥 Импорт</button>
+          </div>
+          <div class="set-help">Блоки на экранах можно переставлять: удерживайте блок около полсекунды и перетащите.</div>
+          <button type="button" class="set-btn" id="reset-order">↺ Сбросить порядок блоков</button>
+          <button type="button" class="set-btn danger" id="set-reset-all">⚠️ Сбросить все настройки</button>
+          <div class="set-help" style="text-align:center">Записи и данные ЗП при сбросе настроек не удаляются.</div>
+        </section>
+
+      </div>
+
+      <div class="set-foot">
         <button id="settings-save" class="modal-btn-save">Сохранить</button>
         <button id="settings-cancel" class="modal-btn-cancel">Отмена</button>
       </div>
