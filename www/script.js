@@ -6,7 +6,8 @@ const DEFAULT_SETTINGS = {
     activityStyle: "calendar", theme: "auto",
     buttonStyle: "electric", borderStyle: "classic",
     clockStyle: "electric", notifyEnable: false,
-    uiMode: "new", salaryEnabled: true
+    uiMode: "new", salaryEnabled: true,
+    spaceStars: true, spaceFlow: true, spacePlanet: true
 };
 let settings = { ...DEFAULT_SETTINGS };
 let log = [];
@@ -101,7 +102,10 @@ function loadSettings() {
             clockStyle: s.clockStyle || DEFAULT_SETTINGS.clockStyle,
             notifyEnable: !!s.notifyEnable,
             uiMode: s.uiMode === "classic" ? "classic" : "new",
-            salaryEnabled: s.salaryEnabled !== false
+            salaryEnabled: s.salaryEnabled !== false,
+            spaceStars: s.spaceStars !== false,
+            spaceFlow: (s.spaceFlow !== undefined ? s.spaceFlow : s.spaceWarp) !== false,
+            spacePlanet: s.spacePlanet !== false
         };
     } catch(e) { settings = { ...DEFAULT_SETTINGS }; }
     applyUIStyles();
@@ -111,15 +115,20 @@ function saveSettings() {
     applyUIStyles();
 }
 function applyUIStyles() {
-    if (settings.theme === "light" || settings.theme === "dark") {
-        document.documentElement.setAttribute("data-theme", settings.theme);
-    } else {
-        document.documentElement.removeAttribute("data-theme");
-    }
-    document.body.classList.toggle("mode-classic", settings.uiMode === "classic");
-    document.body.classList.toggle("no-salary", !settings.salaryEnabled);
-    document.body.classList.toggle("btn-electric", settings.buttonStyle === "electric");
-    document.body.classList.toggle("border-electric", settings.borderStyle === "electric");
+    const theme = ["light", "dark", "space"].includes(settings.theme) ? settings.theme : "auto";
+    if (theme === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme === "space" ? "#05060f" : theme === "light" ? "#f1f5f1" : "#0f1a14");
+    const cl = document.body.classList;
+    cl.toggle("mode-classic", settings.uiMode === "classic");
+    cl.toggle("no-salary", !settings.salaryEnabled);
+    cl.toggle("btn-electric", settings.buttonStyle === "electric");
+    cl.toggle("btn-cosmic", settings.buttonStyle === "cosmic");
+    cl.toggle("border-electric", settings.borderStyle === "electric");
+    cl.toggle("sp-stars", !!settings.spaceStars);
+    cl.toggle("sp-flow", !!settings.spaceFlow);
+    cl.toggle("sp-planet", !!settings.spacePlanet);
     const badge = $("real-clock-btn");
     if (badge) {
         badge.className = "real-clock-badge style-" + (settings.clockStyle || "electric");
@@ -127,10 +136,78 @@ function applyUIStyles() {
         if (iconWrap) {
             if (settings.clockStyle === "classic") iconWrap.innerHTML = "🌐";
             else if (settings.clockStyle === "minimal") iconWrap.innerHTML = "⏱";
+            else if (settings.clockStyle === "cosmic") iconWrap.innerHTML = '<span class="orbit-ico"></span>';
             else iconWrap.innerHTML = '<span class="live-dot"></span>';
         }
     }
+    spaceFxSync();
 }
+
+/* ============================ КОСМОС: звёздное небо ============================ */
+const SPACE = { raf: 0, stars: [], meteors: [], w: 0, h: 0, flow: 0, last: 0, nextMeteor: 0 };
+const STAR_COLORS = ["#ffffff", "#bfe9ff", "#d9c9ff", "#ffe3b0"];
+const spaceActive = () => settings.theme === "space" && settings.uiMode !== "classic" && settings.spaceStars && !reduceMotion();
+const newStar = init => ({ x: Math.random() * SPACE.w, y: init ? Math.random() * SPACE.h : -4, z: .2 + Math.random() * .8,
+                           tw: Math.random() * 6.28, c: STAR_COLORS[(Math.random() * STAR_COLORS.length) | 0] });
+function spaceResize() {
+    const cv = $("space-canvas");
+    if (!cv) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    SPACE.w = window.innerWidth; SPACE.h = window.innerHeight;
+    cv.width = SPACE.w * dpr; cv.height = SPACE.h * dpr;
+    cv.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
+    SPACE.stars = Array.from({ length: Math.round(Math.min(190, SPACE.w * SPACE.h / 4300)) }, () => newStar(true));
+}
+function spaceFrame(t) {
+    const cv = $("space-canvas");
+    if (!cv || !SPACE.raf) return;
+    const g = cv.getContext("2d");
+    const dt = Math.min(.05, (t - (SPACE.last || t)) / 1000);
+    SPACE.last = t;
+    const ts = $("t-screen");
+    const running = document.body.classList.contains("running") && settings.spaceFlow && ts && !ts.hidden;   // только на экране таймера
+    SPACE.flow += ((running ? 1 : 0) - SPACE.flow) * .02;            // очень плавное включение и затухание
+    const W = SPACE.w, H = SPACE.h, fl = SPACE.flow;
+    g.clearRect(0, 0, W, H);
+    SPACE.stars.forEach(st => {
+        // спокойный полёт: звёзды плывут чуть быстрее и мягко светятся — без лучей и разлёта
+        st.y += (5 + 14 * st.z) * dt * (1 + .7 * fl);
+        st.x -= 2 * st.z * dt * (1 + 2.2 * fl);
+        if (st.y > H + 10) { st.x = Math.random() * W; st.y = -4; }
+        else if (st.x < -10) { st.x = W + 6; st.y = Math.random() * H; }
+        const tw = .45 + .55 * (.5 + .5 * Math.sin(t * .0016 * (1 + st.z * 2) + st.tw));
+        g.globalAlpha = Math.min(1, tw * (.5 + st.z * .6) * (1 + .3 * fl));
+        g.fillStyle = st.c;
+        g.beginPath(); g.arc(st.x, st.y, (.5 + st.z * 1.4) * (1 + .15 * fl), 0, 6.2832); g.fill();
+    });
+    // падающие звёзды
+    if (t > SPACE.nextMeteor) {
+        SPACE.nextMeteor = t + 4500 + Math.random() * 6000;
+        const ang = .5 + Math.random() * .5;
+        SPACE.meteors.push({ x: Math.random() * W * .8, y: Math.random() * H * .35, vx: Math.cos(ang) * 520, vy: Math.sin(ang) * 520, life: 0 });
+    }
+    SPACE.meteors = SPACE.meteors.filter(m => (m.life += dt) < .9);
+    SPACE.meteors.forEach(m => {
+        m.x += m.vx * dt; m.y += m.vy * dt;
+        const k = 1 - m.life / .9, tx = m.x - m.vx * .12, ty = m.y - m.vy * .12;
+        const gr = g.createLinearGradient(tx, ty, m.x, m.y);
+        gr.addColorStop(0, "rgba(160,210,255,0)"); gr.addColorStop(1, `rgba(255,255,255,${k})`);
+        g.globalAlpha = 1; g.strokeStyle = gr; g.lineWidth = 1.8; g.beginPath(); g.moveTo(tx, ty); g.lineTo(m.x, m.y); g.stroke();
+    });
+    g.globalAlpha = 1;
+    SPACE.raf = requestAnimationFrame(spaceFrame);
+}
+function spaceFxSync() {
+    const cv = $("space-canvas");
+    if (!cv) return;
+    if (spaceActive()) {
+        if (!SPACE.raf) { spaceResize(); SPACE.last = 0; SPACE.raf = requestAnimationFrame(spaceFrame); }
+    } else if (SPACE.raf) {
+        cancelAnimationFrame(SPACE.raf); SPACE.raf = 0;
+        cv.getContext("2d").clearRect(0, 0, cv.width, cv.height);
+    }
+}
+window.addEventListener("resize", () => { if (SPACE.raf) spaceResize(); });
 
 /* ============================ STORAGE ============================ */
 function load() {
@@ -306,7 +383,7 @@ function confetti(power = 1) {
     const W = window.innerWidth, H = window.innerHeight;
     cv.width = W * dpr; cv.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const colors = ["#00ffcc", "#2fa36a", "#e0a526", "#ff6b5e", "#ffffff"];
+    const colors = settings.theme === "space" ? ["#7ef4ff", "#8a5cff", "#ffb84d", "#ff4f8b", "#ffffff"] : ["#00ffcc", "#2fa36a", "#e0a526", "#ff6b5e", "#ffffff"];
     const ps = [];
     for (let i = 0; i < 80 * power; i++) {
         ps.push({
@@ -576,9 +653,137 @@ function renderActivityView() {
     if (style === "heatmap") renderHeatmapView(main);
     else if (style === "cards") renderCardsView(main);
     else if (style === "donut") renderDonutView(main);
+    else if (style === "galaxy") renderGalaxyView(main);
+    else if (style === "orbits") renderOrbitsView(main);
     else renderCalendarView(main);
     if (fx()) { renderTrend($("act-trend")); renderInsights($("act-insights")); }
     runCountUps(container);
+}
+
+/* ---------- «Галактика» и «Орбиты» ---------- */
+function spaceDayInfo(y, m) {
+    const types = {};
+    log.forEach(r => {
+        const d = new Date(r.start);
+        if (d.getFullYear() === y && d.getMonth() === m && r.type && r.type !== "work") types[d.getDate()] = r.type;
+    });
+    return { perDay: perDayMap(y, m), types };
+}
+function starStyle(ms, type, base, extra) {
+    const T1 = normMs(), T2 = norm125Ms();
+    let cls = !ms ? "s0" : ms >= T2 ? "s4" : ms >= T1 ? "s3" : "s1";
+    if (type === "holiday") cls = "sh";
+    if (!ms && (type === "off" || type === "sick")) cls = "sx";
+    return { cls, r: ms ? base + Math.min(extra, ms / HOUR * (extra / 9)) : (cls === "sx" ? base * .8 : base * .5) };
+}
+const spaceLabel = (y, m, d, ms, t) => p2(d) + "." + p2(m + 1) + "." + y + " · " + (ms ? durHM(ms) + " ч" : t ? TYPE_LABEL[t] : "нет записей");
+function spaceLegend() {
+    const dot = (c, t) => `<span style="--c:${c}">${t}</span>`;
+    return `<div class="sal-leg" style="justify-content:center;margin:10px 0 0">${dot("var(--mute)", "нет часов")}${dot("var(--acc)", "недоработка")}${dot("var(--neon)", "норма")}${dot("var(--stop)", "переработка")}</div>
+      <div class="sp-readout" id="sp-readout">Нажмите на звезду</div>`;
+}
+function bindSpaceClicks(container) {
+    const svg = container.querySelector(".gx-svg");
+    if (!svg) return;
+    svg.addEventListener("click", e => {
+        const g = e.target.closest("[data-d]");
+        if (!g) return;
+        svg.querySelectorAll("[data-d].sel").forEach(x => x.classList.remove("sel"));
+        g.classList.add("sel");
+        $("sp-readout").innerHTML = "<b>" + g.dataset.info + "</b>";
+    });
+}
+
+function renderGalaxyView(container) {
+    const y = calCurrentDate.getFullYear(), m = calCurrentDate.getMonth();
+    const last = new Date(y, m + 1, 0).getDate();
+    const { perDay, types } = spaceDayInfo(y, m);
+    const total = Object.values(perDay).reduce((a, b) => a + b, 0);
+    const cx = 160, cy = 165, todayStr = dt(Date.now());
+    const pos = d => {                                      // две ветви спирали: чётные и нечётные дни
+        const arm = d % 2, idx = Math.floor(d / 2), th = idx * .52 + arm * Math.PI - .6, r = 34 + idx * 6.6;
+        return [cx + r * Math.cos(th), cy + r * Math.sin(th) * .93];
+    };
+    let dust = "";
+    for (let i = 0; i < 80; i++) {                          // фоновая пыль: детерминированные точки
+        const a = i * 2.39996, rr = 14 + (i * 37) % 138;
+        dust += `<circle cx="${(cx + rr * Math.cos(a)).toFixed(1)}" cy="${(cy + rr * Math.sin(a) * .93).toFixed(1)}" r="${(.4 + (i % 3) * .3).toFixed(1)}" fill="#fff" opacity="${(.15 + (i % 5) * .07).toFixed(2)}"/>`;
+    }
+    const arms = [[], []], stars = [];
+    for (let d = 1; d <= last; d++) {
+        const ms = perDay[d] || 0, t = types[d], [x, yy] = pos(d), st = starStyle(ms, t, 3, 6);
+        arms[d % 2].push([x, yy, !!ms]);
+        const isToday = dt(new Date(y, m, d).getTime()) === todayStr;
+        const info = spaceLabel(y, m, d, ms, t);
+        stars.push(`<g class="gx-star ${st.cls}${isToday ? " today" : ""}" data-d="${d}" data-info="${info}" style="--i:${d}">
+            <title>${info}</title><circle class="hit" cx="${x.toFixed(1)}" cy="${yy.toFixed(1)}" r="11" fill="transparent"/>
+            <circle class="halo" cx="${x.toFixed(1)}" cy="${yy.toFixed(1)}" r="${(st.r + 4).toFixed(1)}"/>
+            <circle class="core" cx="${x.toFixed(1)}" cy="${yy.toFixed(1)}" r="${st.r.toFixed(1)}"${ms ? ' filter="url(#gxGlow)"' : ""}/>
+            ${ms ? `<text class="gx-num" x="${x.toFixed(1)}" y="${(yy + st.r + 7).toFixed(1)}">${d}</text>` : ""}</g>`);
+    }
+    const armPath = a => a.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+    container.innerHTML = `<div class="act-card">${monthHead("gx-prev", "gx-next", y, m)}
+      <svg class="gx-svg" viewBox="0 0 320 330" role="img" aria-label="Галактика месяца">
+        <defs>
+          <radialGradient id="gxDust"><stop offset="0" stop-color="#8a5cff" stop-opacity=".28"/><stop offset=".6" stop-color="#27d3ff" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+          <radialGradient id="gxSun"><stop offset="0" stop-color="#fff6d6"/><stop offset=".5" stop-color="#ffb84d"/><stop offset="1" stop-color="#ff4f8b" stop-opacity="0"/></radialGradient>
+          <filter id="gxGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <ellipse cx="${cx}" cy="${cy}" rx="158" ry="148" fill="url(#gxDust)"/>
+        ${dust}
+        ${arms.map(a => a.length > 1 ? `<path class="gx-line" pathLength="1" d="${armPath(a)}"/>` : "").join("")}
+        <g class="gx-sun"><circle cx="${cx}" cy="${cy}" r="27" fill="url(#gxSun)" opacity=".65"/><circle cx="${cx}" cy="${cy}" r="14" fill="url(#gxSun)"/>
+          <text class="gx-sun-t" x="${cx}" y="${cy + 2.5}">${durHM(total)}</text><text class="gx-sun-s" x="${cx}" y="${cy + 9}">часов</text></g>
+        ${stars.join("")}
+      </svg>${spaceLegend()}</div>`;
+    bindMonthNav("gx-prev", "gx-next");
+    bindSpaceClicks(container);
+}
+
+function renderOrbitsView(container) {
+    const y = calCurrentDate.getFullYear(), m = calCurrentDate.getMonth();
+    const last = new Date(y, m + 1, 0).getDate();
+    const { perDay, types } = spaceDayInfo(y, m);
+    const total = Object.values(perDay).reduce((a, b) => a + b, 0);
+    const startSun = settings.firstDayOfWeek === 0;
+    const firstDow = startSun ? new Date(y, m, 1).getDay() : (new Date(y, m, 1).getDay() + 6) % 7;
+    const weeks = Math.ceil((firstDow + last) / 7);
+    const cx = 160, cy = 160, r0 = 42, dr = Math.min(21, (146 - r0) / Math.max(1, weeks - 1));
+    const todayStr = dt(Date.now());
+    let rings = "", planets = "";
+    for (let w = 0; w < weeks; w++) {
+        const r = r0 + w * dr;
+        rings += `<circle class="orb-ring" cx="${cx}" cy="${cy}" r="${r}"/>` +
+                 `<g class="orb-sat" style="--p:${38 + w * 19}s;animation-direction:${w % 2 ? "reverse" : "normal"}"><circle cx="${cx}" cy="${cy - r}" r="1.4"/></g>` +
+                 `<text class="orb-lbl" x="${cx}" y="${cy - r - 2.5}">Н${w + 1}</text>`;
+        for (let j = 0; j < 7; j++) {
+            const d = w * 7 + j - firstDow + 1;
+            if (d < 1 || d > last) continue;
+            const ang = (-90 + (j + .5) * 360 / 7) * Math.PI / 180;
+            const x = cx + r * Math.cos(ang), yy = cy + r * Math.sin(ang);
+            const ms = perDay[d] || 0, t = types[d], st = starStyle(ms, t, 3, 4.2);
+            const isToday = dt(new Date(y, m, d).getTime()) === todayStr;
+            const info = spaceLabel(y, m, d, ms, t);
+            planets += `<g class="orb-planet ${st.cls}${isToday ? " today" : ""}" data-d="${d}" data-info="${info}" style="--i:${d}">
+                <title>${info}</title><circle cx="${x.toFixed(1)}" cy="${yy.toFixed(1)}" r="9" fill="transparent"/>
+                <circle class="halo" cx="${x.toFixed(1)}" cy="${yy.toFixed(1)}" r="${(st.r + 3.5).toFixed(1)}"/>
+                <circle class="core" cx="${x.toFixed(1)}" cy="${yy.toFixed(1)}" r="${st.r.toFixed(1)}"${ms ? ' filter="url(#orGlow)"' : ""}/>
+                ${ms ? `<text class="gx-num" x="${x.toFixed(1)}" y="${(yy + 2.2).toFixed(1)}" style="font-size:5px;fill:#06081c">${d}</text>` : ""}</g>`;
+        }
+    }
+    container.innerHTML = `<div class="act-card">${monthHead("or-prev", "or-next", y, m)}
+      <svg class="gx-svg" viewBox="0 0 320 320" role="img" aria-label="Орбиты недель">
+        <defs>
+          <radialGradient id="orSun"><stop offset="0" stop-color="#fff6d6"/><stop offset=".5" stop-color="#ffb84d"/><stop offset="1" stop-color="#ff4f8b" stop-opacity="0"/></radialGradient>
+          <filter id="orGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="1.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        ${rings}
+        <g class="gx-sun"><circle cx="${cx}" cy="${cy}" r="30" fill="url(#orSun)" opacity=".6"/><circle cx="${cx}" cy="${cy}" r="15" fill="url(#orSun)"/>
+          <text class="gx-sun-t" x="${cx}" y="${cy + 2.5}">${durHM(total)}</text><text class="gx-sun-s" x="${cx}" y="${cy + 9}">часов</text></g>
+        ${planets}
+      </svg>${spaceLegend().replace("Нажмите на звезду", "Нажмите на планету")}</div>`;
+    bindMonthNav("or-prev", "or-next");
+    bindSpaceClicks(container);
 }
 
 function dayClass(ms) {
@@ -687,8 +892,8 @@ function renderTrend(box) {
       <span class="chart-readout"><b>${s.toFixed(1)}</b> из ${normH} ч</span></div>
       <svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="График накопления часов за месяц">
         <defs>
-          <linearGradient id="trGrad" x1="0" x2="1"><stop offset="0" stop-color="#2fa36a"/><stop offset="1" stop-color="#00ffcc"/></linearGradient>
-          <linearGradient id="trFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#00ffcc" stop-opacity=".30"/><stop offset="1" stop-color="#00ffcc" stop-opacity="0"/></linearGradient>
+          <linearGradient id="trGrad" x1="0" x2="1"><stop offset="0" style="stop-color:var(--go2)"/><stop offset="1" style="stop-color:var(--neon)"/></linearGradient>
+          <linearGradient id="trFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--neon)" stop-opacity=".30"/><stop offset="1" stop-color="#00ffcc" stop-opacity="0"/></linearGradient>
         </defs>
         ${grid}${xl}
         <line class="tr-pace" x1="${X(0)}" y1="${Y(0)}" x2="${X(lastDay)}" y2="${Y(normH)}"/>
@@ -1652,8 +1857,13 @@ function fillSettingsControls() {
     $("set-first-day").value = settings.firstDayOfWeek;
     $("set-notify").checked = settings.notifyEnable;
     $("set-salary").checked = settings.salaryEnabled;
+    $("set-stars").checked = settings.spaceStars;
+    $("set-flow").checked = settings.spaceFlow;
+    $("set-planet").checked = settings.spacePlanet;
     document.querySelectorAll("#settings-modal select[data-seg]").forEach(sel => sel._refresh && sel._refresh());
+    refreshSpaceGroup();
 }
+function refreshSpaceGroup() { const g = $("set-space-fx"); if (g) g.hidden = $("set-theme").value !== "space"; }
 function openSettings() {
     settingsSnapshot = { ...settings };
     fillSettingsControls();
@@ -1676,6 +1886,9 @@ function previewSettings() {
     settings.buttonStyle = $("set-btn-style").value;
     settings.borderStyle = $("set-border-style").value;
     settings.clockStyle = $("set-clock-style").value;
+    settings.spaceStars = $("set-stars").checked;
+    settings.spaceFlow = $("set-flow").checked;
+    settings.spacePlanet = $("set-planet").checked;
     applyUIStyles();
 }
 function markSettingsChip() {
@@ -1731,6 +1944,15 @@ function setupSettingsUI() {
         sel.addEventListener("change", () => { sel._refresh(); previewSettings(); });
         sel._refresh();
     });
+    ["set-stars", "set-flow", "set-planet"].forEach(id => $(id) && $(id).addEventListener("change", previewSettings));
+    const themeSel = $("set-theme");
+    if (themeSel) themeSel.addEventListener("change", () => {        // «Космос» одним нажатием переодевает кнопку, часы и рамки
+        if (themeSel.value === "space") {
+            [["set-btn-style", "cosmic"], ["set-clock-style", "cosmic"], ["set-border-style", "electric"]].forEach(([id, v]) => { $(id).value = v; $(id)._refresh(); });
+        }
+        refreshSpaceGroup();
+        previewSettings();
+    });
     const nav = $("set-nav"), body = $("set-body");
     if (nav) nav.querySelectorAll(".set-chip").forEach(ch => ch.addEventListener("click", () => {
         const t = $(ch.dataset.go);
@@ -1758,6 +1980,9 @@ function saveSettingsFromModal() {
     settings.firstDayOfWeek = Number($("set-first-day").value);
     settings.notifyEnable = $("set-notify").checked;
     settings.salaryEnabled = $("set-salary").checked;
+    settings.spaceStars = $("set-stars").checked;
+    settings.spaceFlow = $("set-flow").checked;
+    settings.spacePlanet = $("set-planet").checked;
     if (settings.notifyEnable && "Notification" in window && Notification.permission === "default") {
         Notification.requestPermission();
     }
@@ -1979,8 +2204,8 @@ const KEY_SAL = "timeTracker.salary.v1";
 const SAL_DEF = { rate: 0, cur: "₪", m125: 125, m150: 150, perDay: 0, sickPct: 0, tax: 0, byMonth: {} };
 let sal = JSON.parse(JSON.stringify(SAL_DEF));
 let salInputsFor = null;
-const SAL_COLORS = { p100: "#2fa36a", p125: "#e0a526", p150: "#e5675a", sick: "#7d6bff", allow: "#4ea1ff", bonus: "#00c9a7",
-                     net: "#2fa36a", tax: "#e0a526", ded: "#e5675a" };
+const SAL_COLORS = { p100: "var(--go2)", p125: "var(--acc)", p150: "var(--stop)", sick: "#7d6bff", allow: "#4ea1ff", bonus: "var(--neon)",
+                     net: "var(--go2)", tax: "var(--acc)", ded: "var(--stop)" };
 const monthKey = (y, m) => y + "-" + p2(m + 1);
 
 function loadSal() {

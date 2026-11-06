@@ -1129,3 +1129,162 @@ select[data-seg] { display: none; }
 .set-field input[type="text"]:focus { border-color: var(--go2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--go2) 22%, transparent); outline: none; }
 .set-field input.bad { border-color: var(--stop) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--stop) 22%, transparent); animation: shake .35s; }
 .seg-btn { padding: 9px 3px; font-size: 12.5px; }
+
+/* =====================================================================
+   КОСМОС — тема, фон, часы, таймер, виды активности
+   ===================================================================== */
+:root[data-theme="space"] {
+    color-scheme: dark;
+    --bg: #05060f; --card: #0c1030; --ink: #eaeeff; --mute: #8d97cc; --line: #232b63;
+    --go: #6d4bff; --go2: #27d3ff; --acc: #ffb84d; --stop: #ff4f8b; --neon: #7ef4ff;
+    --bg-grad:
+        radial-gradient(120% 70% at 78% -5%, rgba(86, 44, 200, .55) 0%, rgba(86, 44, 200, 0) 60%),
+        radial-gradient(110% 70% at -10% 105%, rgba(14, 86, 190, .45) 0%, rgba(14, 86, 190, 0) 62%),
+        linear-gradient(180deg, #05060f 0%, #070a1f 55%, #04050d 100%);
+    --orb1: rgba(120, 70, 255, .26); --orb2: rgba(20, 190, 255, .18); --orb3: rgba(255, 70, 160, .14);
+    --shadow: 0 8px 32px rgba(0, 0, 0, .5);
+    --glass: color-mix(in srgb, #0d1236 64%, transparent);
+    --glass-line: color-mix(in srgb, #6b7bff 30%, rgba(255, 255, 255, .06));
+}
+
+/* слои фона */
+#space-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; display: none; }
+html[data-theme="space"] body:not(.mode-classic).sp-stars #space-canvas { display: block; }
+html[data-theme="space"] .parts { display: none; }
+
+.space-deco { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; display: none; }
+html[data-theme="space"] body:not(.mode-classic).sp-planet .space-deco { display: block; }
+.planet {
+    position: absolute; width: 64vmin; height: 64vmin; right: -24vmin; bottom: 10vh; border-radius: 50%; opacity: .8;
+    background:
+        radial-gradient(circle at 70% 78%, rgba(0, 0, 0, .55), transparent 55%),
+        radial-gradient(circle at 28% 24%, rgba(255, 255, 255, .5), transparent 32%),
+        radial-gradient(circle at 32% 28%, #9a85ff 0%, #5233e0 42%, #1b1070 78%, #0a0538 100%);
+    box-shadow: 0 0 90px rgba(109, 75, 255, .38);
+    animation: planetFloat 46s ease-in-out infinite;
+}
+.planet::before {
+    content: ""; position: absolute; left: -34%; right: -34%; top: 36%; height: 26%; border-radius: 50%;
+    border: 7px solid rgba(196, 178, 255, .3); transform: rotate(-17deg); box-shadow: 0 0 22px rgba(160, 140, 255, .28);
+}
+.moon {
+    position: absolute; width: 8vmin; height: 8vmin; left: 7vw; top: 17vh; border-radius: 50%; opacity: .75;
+    background: radial-gradient(circle at 30% 28%, #ffffff 0%, #bcc1dd 50%, #5b6086 100%);
+    box-shadow: 0 0 24px rgba(200, 210, 255, .35); animation: moonDrift 34s ease-in-out infinite;
+}
+@keyframes planetFloat { 0%, 100% { transform: translate(0, 0) rotate(0deg); } 50% { transform: translate(-3vmin, -2vmin) rotate(4deg); } }
+@keyframes moonDrift { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(5vw, 3vh); } }
+
+/* общий вид */
+html[data-theme="space"] header h1::before { content: "🚀"; font-size: 15px; background: linear-gradient(135deg, var(--go2), var(--go)); }
+html[data-theme="space"] .real-clock-badge.style-electric { background: color-mix(in srgb, #0c1030 80%, transparent); }
+
+/* таймер: кольцо-орбита */
+html[data-theme="space"] .arc-g { stroke: url(#gSpA); }
+html[data-theme="space"] .arc-y { stroke: url(#gSpB); }
+html[data-theme="space"] .arc-r { stroke: url(#gSpC); }
+html[data-theme="space"] .ticks { stroke: #dfe6ff; stroke-opacity: .6; stroke-width: 3; stroke-linecap: round; stroke-dasharray: .02 .98; }
+html[data-theme="space"] .trk { stroke: color-mix(in srgb, #6b7bff 22%, transparent); }
+html[data-theme="space"] #dot { r: 5px; fill: #ffe2a8; filter: drop-shadow(0 0 7px #ffb84d); }
+html[data-theme="space"] .sw { stroke: #7ef4ff; stroke-opacity: .35; }
+html[data-theme="space"] .timer-display {
+    background: linear-gradient(135deg, #ffffff 5%, var(--neon) 50%, #b79cff 100%);
+    -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 16px rgba(109, 75, 255, .5));
+}
+html[data-theme="space"] .timer-display.hidden-timer { filter: blur(8px); }
+
+/* кнопка-планета */
+body.btn-cosmic #toggle {
+    border: 0; color: #fff; letter-spacing: .1em; text-transform: uppercase; text-shadow: 0 2px 10px rgba(0, 0, 0, .45);
+    background:
+        radial-gradient(circle at 72% 80%, rgba(0, 0, 0, .5), transparent 55%),
+        radial-gradient(circle at 30% 24%, rgba(255, 255, 255, .55), transparent 34%),
+        radial-gradient(circle at 34% 30%, #a08bff 0%, #5a3df0 44%, #1c1070 100%);
+}
+body.btn-cosmic #toggle.run {
+    background:
+        radial-gradient(circle at 72% 80%, rgba(0, 0, 0, .5), transparent 55%),
+        radial-gradient(circle at 30% 24%, rgba(255, 255, 255, .55), transparent 34%),
+        radial-gradient(circle at 34% 30%, #ffb0c9 0%, #ff4f8b 44%, #7a1048 100%);
+    animation: neonGlow 2s infinite ease-in-out;
+}
+html[data-theme="space"] body.btn-electric #toggle {
+    border-color: #7ef4ff; color: #06081c; background: linear-gradient(135deg, #7ef4ff, #6d4bff);
+    box-shadow: 0 0 25px rgba(109, 75, 255, .55), inset 0 0 10px rgba(255, 255, 255, .35);
+}
+html[data-theme="space"] body.btn-electric #toggle.run { border-color: #ff4f8b; background: linear-gradient(135deg, #ff7aa6, #d6246b); color: #fff; box-shadow: 0 0 25px rgba(255, 79, 139, .6); }
+.ringwrap::before, .ringwrap::after { border-color: color-mix(in srgb, var(--stop) 60%, transparent); }
+
+/* часы «Космос»: бортовое время со спутником */
+.real-clock-badge.style-cosmic {
+    background: linear-gradient(135deg, rgba(109, 75, 255, .3), rgba(39, 211, 255, .16));
+    border: 1px solid color-mix(in srgb, var(--neon) 42%, transparent);
+    box-shadow: 0 0 20px rgba(109, 75, 255, .38), inset 0 0 12px rgba(126, 244, 255, .1);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .14em; padding: 6px 17px 6px 12px;
+    color: #eaeeff; text-shadow: 0 0 10px rgba(126, 244, 255, .75);
+}
+.orbit-ico { position: relative; display: inline-block; width: 20px; height: 20px; }
+.orbit-ico::before {
+    content: ""; position: absolute; inset: 6px; border-radius: 50%;
+    background: radial-gradient(circle at 34% 30%, #fff, #8d7bff 58%, #3a2aa0);
+}
+.orbit-ico::after {
+    content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(126, 244, 255, .5);
+    background: radial-gradient(circle, #7ef4ff 0 2px, transparent 2.6px) top center / 100% 100% no-repeat;
+    animation: orbitSpin 3.2s linear infinite;
+}
+@keyframes orbitSpin { to { transform: rotate(360deg); } }
+
+/* настройки: нечётная последняя плитка на всю ширину, подгруппа эффектов */
+.seg.grid .seg-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.set-sub { display: grid; gap: 12px; }
+.set-sub[hidden] { display: none; }
+
+/* ---------- активность: «Галактика» и «Орбиты» ---------- */
+.gx-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.gx-star, .orb-planet { cursor: pointer; transform-box: fill-box; transform-origin: center; animation: gxIn .6s cubic-bezier(.34, 1.5, .64, 1) both; animation-delay: calc(var(--i) * 22ms); }
+@keyframes gxIn { from { opacity: 0; transform: scale(.2); } }
+.gx-star .core, .orb-planet .core { animation: gxTwinkle 3.4s ease-in-out infinite; animation-delay: calc(var(--i) * -.41s); }
+@keyframes gxTwinkle { 50% { opacity: .72; } }
+.gx-star .halo, .orb-planet .halo { fill: none; stroke: #fff; stroke-opacity: 0; stroke-width: 1.2; transition: stroke-opacity .2s; }
+.gx-star.sel .halo, .orb-planet.sel .halo { stroke-opacity: .95; }
+.gx-star.today .halo, .orb-planet.today .halo { stroke: var(--neon); stroke-opacity: .9; animation: gxPulse 2s ease-in-out infinite; }
+@keyframes gxPulse { 50% { opacity: .25; } }
+.s0 .core { fill: var(--mute); opacity: .45; }
+.s1 .core { fill: var(--acc); }
+.s3 .core { fill: var(--neon); }
+.s4 .core { fill: var(--stop); }
+.sh .core { fill: #b9a8ff; }
+.sx .core { fill: none; stroke: var(--mute); stroke-width: 1.2; }
+.gx-num { font-size: 6.5px; fill: var(--ink); opacity: .85; text-anchor: middle; pointer-events: none; font-weight: 700; }
+.gx-line { fill: none; stroke: var(--neon); stroke-opacity: .4; stroke-width: .8; stroke-linejoin: round; stroke-dasharray: 1; animation: gxDraw 2.4s cubic-bezier(.22, 1, .36, 1) .3s both; }
+@keyframes gxDraw { from { stroke-dashoffset: 1; } }
+.gx-sun-t { font-size: 8.5px; font-weight: 800; fill: #3a1500; text-anchor: middle; }
+.gx-sun-s { font-size: 5px; font-weight: 700; fill: #5a2a00; text-anchor: middle; }
+.gx-sun { animation: gxSun 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes gxSun { 50% { transform: scale(1.08); } }
+.orb-ring { fill: none; stroke: color-mix(in srgb, var(--neon) 24%, var(--line)); stroke-width: .8; stroke-dasharray: 1.5 4; }
+.orb-lbl { font-size: 5.5px; fill: var(--mute); text-anchor: middle; font-weight: 700; }
+.orb-sat { transform-box: view-box; transform-origin: 160px 160px; animation: orbitSpin var(--p, 60s) linear infinite; }
+.orb-sat circle { fill: #fff; opacity: .85; }
+.sp-readout { text-align: center; font-size: 12.5px; color: var(--mute); min-height: 1.5em; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.sp-readout b { color: var(--ink); }
+
+/* ---------- узкие экраны (≤400px): шапка и нижнее меню без обрезки ---------- */
+@media (max-width: 400px) {
+    header { padding: 12px 14px 6px; gap: 6px; }
+    header h1 { font-size: 17px; }
+    header h1::before { width: 26px; height: 26px; margin-right: 7px; font-size: 14px; }
+    .header-right { min-width: 0; }
+    #sync { max-width: 27vw; font-size: 11px; padding: 4px 8px; }
+    nav { margin-left: 8px; margin-right: 8px; }
+    nav button { font-size: 9.5px; letter-spacing: -.02em; margin: 4px 1px; }
+    nav button .i { font-size: 17px; }
+}
+
+/* «Спокойный полёт»: пока идёт смена, свечение вокруг планеты медленно «дышит» */
+@keyframes spBreath {
+    0%, 100% { filter: drop-shadow(0 0 10px rgba(125, 249, 255, .10)); }
+    50% { filter: drop-shadow(0 0 26px rgba(150, 130, 255, .28)); }
+}
+:root[data-theme="space"] body.sp-flow.running:not(.mode-classic) .ringwrap { animation: spBreath 6s ease-in-out infinite; }
