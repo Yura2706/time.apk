@@ -31,6 +31,7 @@ const p2 = n => String(n).padStart(2, "0");
 const HOUR = 3600000;
 const MONTH_NAMES = ["Январь","Февраль","Март","Апрель","Май","Июнь",
     "Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
+const WEEKDAY_SHORT = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
 const TYPE_LABEL = { work: "Обычная смена", off: "Выходной", sick: "Больничный", holiday: "Праздник" };
 const fx = () => settings.uiMode !== "classic";   // «новый» режим: эффекты и графики
 const reduceMotion = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -47,6 +48,7 @@ const durHM = ms => {
 };
 const durHours = ms => durHM(ms) + " ч";
 const dt = ts => { const d = new Date(ts); return p2(d.getDate()) + "." + p2(d.getMonth()+1) + "." + d.getFullYear(); };
+const wdShort = ts => WEEKDAY_SHORT[new Date(ts).getDay()];
 const tm = ts => { const d = new Date(ts); return p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds()); };
 const tmv = ts => { const d = new Date(ts); return p2(d.getHours()) + ":" + p2(d.getMinutes()); };
 const dayKey = ts => dt(ts);
@@ -148,7 +150,7 @@ const SPACE = { raf: 0, stars: [], meteors: [], w: 0, h: 0, flow: 0, last: 0, ne
 const STAR_COLORS = ["#ffffff", "#bfe9ff", "#d9c9ff", "#ffe3b0"];
 const spaceActive = () => settings.theme === "space" && settings.uiMode !== "classic" && settings.spaceStars && !reduceMotion();
 const newStar = init => ({ x: Math.random() * SPACE.w, y: init ? Math.random() * SPACE.h : -4, z: .2 + Math.random() * .8,
-                           tw: Math.random() * 6.28, c: STAR_COLORS[(Math.random() * STAR_COLORS.length) | 0] });
+    tw: Math.random() * 6.28, c: STAR_COLORS[(Math.random() * STAR_COLORS.length) | 0] });
 function spaceResize() {
     const cv = $("space-canvas");
     if (!cv) return;
@@ -270,10 +272,17 @@ function calc() {
         let d = r.end - r.start;
         if (noWork(r)) d = 0;
         const before = acc[k] || 0, after = before + d;
-        const a = Math.max(0, Math.min(after, T1) - Math.min(before, T1));
-        const b = Math.max(0, Math.min(after, T2) - Math.max(before, T1));
-        const c = d - a - b;
-        out[r.id] = { d, a, b, c };
+        if (r.customSplit && !noWork(r)) {
+            const a = Math.max(0, r.customSplit.a || 0);
+            const b = Math.max(0, r.customSplit.b || 0);
+            const c = Math.max(0, r.customSplit.c || 0);
+            out[r.id] = { d, a, b, c, manual: true };
+        } else {
+            const a = Math.max(0, Math.min(after, T1) - Math.min(before, T1));
+            const b = Math.max(0, Math.min(after, T2) - Math.max(before, T1));
+            const c = d - a - b;
+            out[r.id] = { d, a, b, c, manual: false };
+        }
         acc[k] = after;
     });
     return out;
@@ -546,7 +555,7 @@ function render() {
         const cc = calc();
         const T = { d: 0, a: 0, b: 0, c: 0 };
         list.forEach((r, i) => {
-            const c = cc[r.id] || { d: r.end - r.start, a: 0, b: 0, c: 0 };
+            const c = cc[r.id] || { d: r.end - r.start, a: 0, b: 0, c: 0, manual: false };
             T.d += c.d; T.a += c.a; T.b += c.b; T.c += c.c;
             const tr = document.createElement("tr");
             tr.className = "row-" + (r.type || "work");
@@ -556,14 +565,15 @@ function render() {
             if (r.type === "off") { startText = "🌴 Выходной"; endText = "—"; }
             else if (r.type === "sick") { startText = "🏥 Больничный"; endText = "—"; }
             else if (r.type === "holiday") { startText = "🎉 Праздник"; endText = durHM(r.end - r.start); }
-            const vals = [i + 1, dt(r.start), startText, endText, dur(c.d), z(c.a), z(c.b), z(c.c)];
+            const vals = [i + 1, dt(r.start), wdShort(r.start), startText, endText, dur(c.d), z(c.a), z(c.b), z(c.c)];
             vals.forEach((v, k) => {
                 const td = document.createElement("td");
                 td.textContent = v;
-                if (k === 4) td.className = "du";
-                if (k === 5) td.className = "c100";
-                if (k === 6) td.className = "c125";
-                if (k === 7) td.className = "c150";
+                if (k === 2) td.className = "wd-col";
+                if (k === 5) td.className = "du";
+                if (k === 6) td.className = "c100" + (c.manual ? " manual-split" : "");
+                if (k === 7) td.className = "c125" + (c.manual ? " manual-split" : "");
+                if (k === 8) td.className = "c150" + (c.manual ? " manual-split" : "");
                 tr.appendChild(td);
             });
             const td = document.createElement("td");
@@ -587,7 +597,7 @@ function render() {
             ft.innerHTML = "";
             if (list.length) {
                 const tr = document.createElement("tr");
-                ["", "Итого", "", "", dur(T.d), z(T.a), z(T.b), z(T.c), ""].forEach(v => {
+                ["", "Итого", "", "", "", dur(T.d), z(T.a), z(T.b), z(T.c), ""].forEach(v => {
                     const td = document.createElement("td");
                     td.textContent = v;
                     tr.appendChild(td);
@@ -754,8 +764,8 @@ function renderOrbitsView(container) {
     for (let w = 0; w < weeks; w++) {
         const r = r0 + w * dr;
         rings += `<circle class="orb-ring" cx="${cx}" cy="${cy}" r="${r}"/>` +
-                 `<g class="orb-sat" style="--p:${38 + w * 19}s;animation-direction:${w % 2 ? "reverse" : "normal"}"><circle cx="${cx}" cy="${cy - r}" r="1.4"/></g>` +
-                 `<text class="orb-lbl" x="${cx}" y="${cy - r - 2.5}">Н${w + 1}</text>`;
+            `<g class="orb-sat" style="--p:${38 + w * 19}s;animation-direction:${w % 2 ? "reverse" : "normal"}"><circle cx="${cx}" cy="${cy - r}" r="1.4"/></g>` +
+            `<text class="orb-lbl" x="${cx}" y="${cy - r - 2.5}">Н${w + 1}</text>`;
         for (let j = 0; j < 7; j++) {
             const d = w * 7 + j - firstDow + 1;
             if (d < 1 || d > last) continue;
@@ -1143,11 +1153,11 @@ function renderHeatmapView(container) {
     html += `</div></div>
     <div class="heat-legend">
       <span><i class="heat-cell h0"></i>0</span>
-      <span><i class="heat-cell h1"></i>&lt;60%</span>
+      <span><i class="heat-cell h1"></i><60%</span>
       <span><i class="heat-cell h2"></i>60–99%</span>
       <span><i class="heat-cell h3"></i>100%</span>
       <span><i class="heat-cell h4"></i>125%</span>
-      <span><i class="heat-cell h5"></i>&gt;150%</span>
+      <span><i class="heat-cell h5"></i>>150%</span>
     </div></div>`;
     container.innerHTML = html;
     bindMonthNav("hm-prev", "hm-next");
@@ -1249,6 +1259,56 @@ function renderDonutView(container) {
 }
 
 /* ============================ EDIT ============================ */
+function parseSplitInput(str) {
+    const t = String(str == null ? "" : str).trim();
+    if (!t || t === "0" || t === "–" || t === "-") return 0;
+    const m = t.match(/^(\d{1,2}):(\d{1,2})$/);
+    if (m) {
+        if (+m[2] > 59) return null;
+        return (+m[1] * 60 + +m[2]) * 60000;
+    }
+    if (/^\d+$/.test(t)) return +t * 3600000;
+    return null;
+}
+
+function getEditDurationMs() {
+    const t = $("edit-type").value;
+    if (t === "off" || t === "sick") return 0;
+    const sv = $("edit-start").value, ev = $("edit-end").value;
+    if (!sv || !ev) return 0;
+    let st = (+sv.slice(0,2) * 60 + +sv.slice(3,5)) * 60000;
+    let en = (+ev.slice(0,2) * 60 + +ev.slice(3,5)) * 60000;
+    if (en <= st) en += 864e5;
+    return en - st;
+}
+
+function updateEditSplitUI() {
+    const t = $("edit-type").value;
+    const isOff = (t === "off" || t === "sick");
+    $("edit-time-row").style.display = isOff ? "none" : "";
+    $("edit-split-box").hidden = isOff;
+    if (isOff) return;
+
+    const auto = $("edit-auto-split").checked;
+    $("edit-split-fields").hidden = auto;
+    const totalMs = getEditDurationMs();
+    const hint = $("edit-split-hint");
+
+    if (auto) {
+        hint.textContent = totalMs > 0 ? `Всего за смену: ${durHM(totalMs)} (распределится по норме)` : "";
+    } else {
+        const a = parseSplitInput($("edit-c100").value);
+        const b = parseSplitInput($("edit-c125").value);
+        const c = parseSplitInput($("edit-c150").value);
+        if (a === null || b === null || c === null) {
+            hint.innerHTML = `<span style="color:var(--stop)">Неверный формат времени. Пример: 5:00 или 1:24</span>`;
+        } else {
+            const sum = a + b + c;
+            hint.innerHTML = `Всего за смену: <b>${durHM(totalMs)}</b> · Распределено: <b>${durHM(sum)}</b>`;
+        }
+    }
+}
+
 function openEdit(id) {
     const r = log.find(x => x.id === id);
     if (!r) return;
@@ -1256,6 +1316,16 @@ function openEdit(id) {
     $("edit-type").value = r.type || "work";
     $("edit-start").value = tmv(r.start);
     $("edit-end").value = tmv(r.end);
+
+    const cc = calc()[id] || { a: 0, b: 0, c: 0 };
+    const isManual = !!r.customSplit;
+    $("edit-auto-split").checked = !isManual;
+    const src = isManual ? r.customSplit : cc;
+    $("edit-c100").value = durHM(src.a || 0);
+    $("edit-c125").value = durHM(src.b || 0);
+    $("edit-c150").value = durHM(src.c || 0);
+
+    updateEditSplitUI();
     $("edit-modal").hidden = false;
 }
 function closeEdit() { $("edit-modal").hidden = true; editingId = null; }
@@ -1277,6 +1347,20 @@ function saveEdit() {
         st = new Date(y, mo, da, 8, 0, 0).getTime();
         en = st;
     }
+
+    if ((t === "work" || t === "holiday") && !$("edit-auto-split").checked) {
+        const a = parseSplitInput($("edit-c100").value);
+        const b = parseSplitInput($("edit-c125").value);
+        const c = parseSplitInput($("edit-c150").value);
+        if (a === null || b === null || c === null) {
+            alert("Проверьте формат времени в полях 100%, 125%, 150% (например, 5:00 или 1:24)");
+            return;
+        }
+        r.customSplit = { a, b, c };
+    } else {
+        delete r.customSplit;
+    }
+
     r.type = t; r.start = st; r.end = en;
     log.sort((x, y2) => x.start - y2.start);
     save(); closeEdit(); render(); toast("Запись обновлена");
@@ -1359,14 +1443,14 @@ function reportData() {
         const c = cc[r.id] || { d: 0, a: 0, b: 0, c: 0 };
         T.d += c.d; T.a += c.a; T.b += c.b; T.c += c.c;
         const special = r.type && r.type !== "work";
-        return [String(i + 1), dt(r.start), special ? TYPE_LABEL[r.type] : tm(r.start), special ? "—" : tm(r.end),
-                dur(c.d), z(c.a), z(c.b), z(c.c)];
+        return [String(i + 1), dt(r.start), wdShort(r.start), special ? TYPE_LABEL[r.type] : tm(r.start), special ? "—" : tm(r.end),
+            dur(c.d), z(c.a), z(c.b), z(c.c)];
     });
     return {
-        y, m, list, rows, T, list,
+        y, m, list, rows, T,
         title: "Табель учёта времени — " + MONTH_NAMES[m] + " " + y,
-        headers: ["№", "Дата", "Начало", "Конец", "За день", "100%", "125%", "150%"],
-        foot: ["", "Итого", "", "", dur(T.d), z(T.a), z(T.b), z(T.c)],
+        headers: ["№", "Дата", "День", "Начало", "Конец", "За день", "100%", "125%", "150%"],
+        foot: ["", "Итого", "", "", "", dur(T.d), z(T.a), z(T.b), z(T.c)],
         file: "report-" + y + "-" + p2(m + 1)
     };
 }
@@ -1377,7 +1461,7 @@ function buildReportPDF(d) {
        делится на 2–3 колонки рядом (в компактном виде: без секунд, дата ДД.ММ). */
     const W = 1240, H = 1754, M = 70, BOTTOM = 90, TOP = 215, HEAD0 = 60, GAP = 28;
     const FONT = "Arial, Helvetica, sans-serif";
-    const base = [56, 166, 186, 124, 140, 142, 142, 144];           // сумма = W - 2M = 1100
+    const base = [48, 148, 66, 174, 118, 134, 136, 136, 140];           // сумма = W - 2M = 1100
     const n = d.rows.length;
     const plan = k => {
         const per = Math.ceil(n / k), head = k === 1 ? HEAD0 : 40, foot = k === 1 ? 1 : 1.3;
@@ -1389,10 +1473,10 @@ function buildReportPDF(d) {
     const rowH = Math.max(12, Math.min(52, Math.floor(P.rowH)));
     const fs = Math.max(9, Math.min(24, Math.round(rowH * 0.46)));
     const cmp = v => /^\d+:\d\d:\d\d$/.test(v) ? v.slice(0, v.length - 3) : v;
-    const rows = compact ? d.rows.map(r => [r[0], r[1].slice(0, 5), cmp(r[2]), cmp(r[3]), cmp(r[4]), cmp(r[5]), cmp(r[6]), cmp(r[7])]) : d.rows;
+    const rows = compact ? d.rows.map(r => [r[0], r[1].slice(0, 5), r[2], cmp(r[3]), cmp(r[4]), cmp(r[5]), cmp(r[6]), cmp(r[7]), cmp(r[8])]) : d.rows;
     const foot = compact ? d.foot.map(cmp) : d.foot;
     const bw = (W - 2 * M - GAP * (k - 1)) / k;
-    const cbase = compact ? [44, 88, 96, 88, 88, 88, 88, 88] : base;     // в компактном виде колонки ровнее
+    const cbase = compact ? [40, 82, 46, 92, 82, 82, 82, 82, 82] : base;     // в компактном виде колонки ровнее
     const cSum = cbase.reduce((a, b) => a + b, 0);
     const cols = cbase.map(c => c * bw / cSum);
 
@@ -1404,7 +1488,7 @@ function buildReportPDF(d) {
     g.fillStyle = "#111"; g.font = `700 46px ${FONT}`;
     g.fillText(d.title, M, M + 46);
     g.fillStyle = "#555"; g.font = `400 26px ${FONT}`;
-    g.fillText(`Записей: ${d.list.length} · Всего: ${foot[4]} · Дневная норма: ${fmtNorm(settings.dailyNorm)} ч`, M, M + 96);
+    g.fillText(`Записей: ${d.list.length} · Всего: ${foot[5]} · Дневная норма: ${fmtNorm(settings.dailyNorm)} ч`, M, M + 96);
 
     const text = (str, x, y, maxW) => g.fillText(str, x, y, maxW);
     const pad = Math.max(5, Math.round(fs * 0.5));
@@ -1428,8 +1512,8 @@ function buildReportPDF(d) {
             g.beginPath(); g.moveTo(x0, y + rowH); g.lineTo(x0 + bw, y + rowH); g.stroke();
             let cx = x0;
             row.forEach((cell, ci) => {
-                g.font = `${isFoot || ci === 4 ? 700 : 400} ${fs}px ${FONT}`;
-                g.fillStyle = cell === "–" ? "#aaa" : ci === 6 && !isFoot ? "#9a6200" : ci === 7 && !isFoot ? "#b3261e" : "#111";
+                g.font = `${isFoot || ci === 5 ? 700 : 400} ${fs}px ${FONT}`;
+                g.fillStyle = cell === "–" ? "#aaa" : ci === 7 && !isFoot ? "#9a6200" : ci === 8 && !isFoot ? "#b3261e" : "#111";
                 text(cell, cx + pad, y + rowH / 2 + 1, cols[ci] - pad * 1.4);
                 cx += cols[ci];
             });
@@ -1444,7 +1528,7 @@ function buildReportPDF(d) {
         g.fillStyle = "#e1eee5"; g.fillRect(M, y, W - 2 * M, h);
         g.strokeStyle = "#9db3a6"; g.lineWidth = 2; g.strokeRect(M, y, W - 2 * M, h);
         g.fillStyle = "#111"; g.font = `700 ${Math.max(fs, 16)}px ${FONT}`; g.textBaseline = "middle";
-        text(`Итого: ${foot[4]}   ·   100%: ${foot[5]}   ·   125%: ${foot[6]}   ·   150%: ${foot[7]}`, M + 16, y + h / 2 + 1, W - 2 * M - 32);
+        text(`Итого: ${foot[5]}   ·   100%: ${foot[6]}   ·   125%: ${foot[7]}   ·   150%: ${foot[8]}`, M + 16, y + h / 2 + 1, W - 2 * M - 32);
     }
     g.fillStyle = "#888"; g.font = `400 22px ${FONT}`; g.textBaseline = "alphabetic";
     g.fillText("Сформировано " + dt(Date.now()), W - M - 270, H - 40);
@@ -1557,7 +1641,7 @@ function printReport() {
 
 /* ============================ ЭКСПОРТ: CSV / ODS / HTML / TXT / JSON ============================ */
 function reportHtml(d) {
-    const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const esc = t => String(t).replace(/&/g, "&").replace(/</g, "<");
     const rowsHtml = d.rows.map(r => "<tr>" + r.map(c => `<td>${esc(c)}</td>`).join("") + "</tr>").join("");
     return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(d.title)}</title>
     <style>body{font-family:Arial,sans-serif;padding:20px;color:#111}h1{font-size:20px;margin:0 0 12px}
@@ -1569,10 +1653,10 @@ function reportHtml(d) {
 /* одна и та же таблица для CSV / XLSX / ODS (формат понимает и наш импорт) */
 function tableData(d) {
     const cc = calc();
-    const header = ["№", "Дата", "Начало", "Конец", "Тип", "За день", "100%", "125%", "150%"];
+    const header = ["№", "Дата", "День", "Начало", "Конец", "Тип", "За день", "100%", "125%", "150%"];
     const rows = d.list.map((r, i) => {
         const c = cc[r.id] || { d: 0, a: 0, b: 0, c: 0 };
-        return [i + 1, dt(r.start), tm(r.start), tm(r.end), TYPE_LABEL[r.type || "work"], durHM(c.d), durHM(c.a), durHM(c.b), durHM(c.c)];
+        return [i + 1, dt(r.start), wdShort(r.start), tm(r.start), tm(r.end), TYPE_LABEL[r.type || "work"], durHM(c.d), durHM(c.a), durHM(c.b), durHM(c.c)];
     });
     return { header, rows };
 }
@@ -1624,7 +1708,7 @@ async function exportXLSX() {
     const data = d.list.map((r, i) => {
         const c = cc[r.id] || { d: 0, a: 0, b: 0, c: 0 };
         return {
-            "№": i + 1, "Дата": dt(r.start), "Начало": tm(r.start), "Конец": tm(r.end),
+            "№": i + 1, "Дата": dt(r.start), "День": wdShort(r.start), "Начало": tm(r.start), "Конец": tm(r.end),
             "Тип": TYPE_LABEL[r.type || "work"], "За день": durHM(c.d),
             "100%": durHM(c.a), "125%": durHM(c.b), "150%": durHM(c.c)
         };
@@ -1744,6 +1828,7 @@ function addRecords(recs) {
     recs.forEach(r => {
         if (!(r && r.start && r.end >= r.start)) return;
         const rec = { id: r.id, start: +r.start, end: +r.end, type: r.type || "work" };
+        if (r.customSplit) rec.customSplit = r.customSplit;
         const k = keyOf(rec);
         if (have.has(k)) { dup++; return; }
         if (rec.id === undefined || ids.has(rec.id)) rec.id = Date.now() * 1000 + (n++);
@@ -2137,7 +2222,7 @@ function setupReorder() {
         buzz();
         const rect = p.item.getBoundingClientRect();
         drag = { item: p.item, container: p.container, id: p.id, y: p.cy, grab: p.cy - rect.top,
-                 scroller: p.container.closest(".screen"), raf: 0 };
+            scroller: p.container.closest(".screen"), raf: 0 };
         reorderBusy = true;
         document.body.classList.add("dragging");
         p.container.classList.add("reordering");
@@ -2205,7 +2290,7 @@ const SAL_DEF = { rate: 0, cur: "₪", m125: 125, m150: 150, perDay: 0, sickPct:
 let sal = JSON.parse(JSON.stringify(SAL_DEF));
 let salInputsFor = null;
 const SAL_COLORS = { p100: "var(--go2)", p125: "var(--acc)", p150: "var(--stop)", sick: "#7d6bff", allow: "#4ea1ff", bonus: "var(--neon)",
-                     net: "var(--go2)", tax: "var(--acc)", ded: "var(--stop)" };
+    net: "var(--go2)", tax: "var(--acc)", ded: "var(--stop)" };
 const monthKey = (y, m) => y + "-" + p2(m + 1);
 
 function loadSal() {
@@ -2264,8 +2349,8 @@ function calcSalary(y, m) {
     const tax = gross * (sal.tax || 0) / 100;
     const ded = bm.deduct || 0;
     return { y, m, mk, rate, recs: mLog.length, a, b, c, workDays: work.size, sickDays: sick.size, offDays: off.size,
-             holDays: hol.size, lines, gross, tax, ded, net: gross - tax - ded,
-             title: "Расчётный листок — " + MONTH_NAMES[m] + " " + y };
+        holDays: hol.size, lines, gross, tax, ded, net: gross - tax - ded,
+        title: "Расчётный листок — " + MONTH_NAMES[m] + " " + y };
 }
 
 function renderSheet(S, imported) {
@@ -2314,7 +2399,7 @@ function renderSalChart(S, silent) {
     const bar = (parts, total) => {
         const live = parts.filter(p => p.v > 0);
         return `<div class="sal-bar">${live.map((p, i) => `<i style="flex:${p.v};background:${p.c};animation-delay:${i * 90}ms" title="${p.l}"></i>`).join("")}</div>` +
-               `<div class="sal-leg">${live.map(p => `<span style="--c:${p.c}">${p.l} <b>${Math.round(p.v / total * 100)}%</b></span>`).join("")}</div>`;
+            `<div class="sal-leg">${live.map(p => `<span style="--c:${p.c}">${p.l} <b>${Math.round(p.v / total * 100)}%</b></span>`).join("")}</div>`;
     };
     const names = { p100: "100%", p125: "125%", p150: "150%", sick: "Больничный", allow: "Доплаты", bonus: "Премия" };
     const parts1 = S.lines.map(l => ({ l: names[l.k], v: l.amt, c: SAL_COLORS[l.k] }));
@@ -2563,6 +2648,11 @@ function init() {
     if ($("edit-close")) $("edit-close").onclick = closeEdit;
     if ($("edit-cancel")) $("edit-cancel").onclick = closeEdit;
     if ($("edit-save")) $("edit-save").onclick = saveEdit;
+    if ($("edit-type")) $("edit-type").onchange = updateEditSplitUI;
+    if ($("edit-auto-split")) $("edit-auto-split").onchange = updateEditSplitUI;
+    ["edit-start", "edit-end", "edit-c100", "edit-c125", "edit-c150"].forEach(id => {
+        if ($(id)) $(id).addEventListener("input", updateEditSplitUI);
+    });
 
     document.addEventListener("keydown", e => {
         if (e.key !== "Escape") return;
