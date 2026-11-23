@@ -390,19 +390,24 @@
 
   <!-- Edit modal -->
   <div class="modal-overlay" id="edit-modal" hidden>
-    <div class="modal-card">
+    <div class="modal-card edit-card">
       <div class="modal-head">
-        <h3>Редактировать</h3>
-        <button class="modal-close" id="edit-close">×</button>
+        <h3>Редактировать запись</h3>
+        <button class="modal-close" id="edit-close" aria-label="Закрыть">×</button>
       </div>
-      <label class="modal-field">Тип
-        <select id="edit-type">
-          <option value="work">Обычная смена</option>
-          <option value="off">Выходной</option>
-          <option value="sick">Больничный</option>
-          <option value="holiday">Праздник</option>
-        </select>
-      </label>
+      <div class="row2">
+        <label class="modal-field">Дата
+          <input type="date" id="edit-date">
+        </label>
+        <label class="modal-field">Тип
+          <select id="edit-type">
+            <option value="work">Обычная смена</option>
+            <option value="off">Выходной</option>
+            <option value="sick">Больничный</option>
+            <option value="holiday">Праздник</option>
+          </select>
+        </label>
+      </div>
       <div class="row2" id="edit-time-row">
         <label class="modal-field">Начало
           <input type="time" id="edit-start">
@@ -411,24 +416,24 @@
           <input type="time" id="edit-end">
         </label>
       </div>
-      <div class="edit-split-box" id="edit-split-box">
-        <label class="edit-auto-row">
-          <input type="checkbox" id="edit-auto-split" checked>
-          <span>Автоматический расчёт 100% / 125% / 150% по норме</span>
+
+      <div class="split-box" id="edit-split-box">
+        <label class="set-row">
+          <span class="set-row-txt"><b>Распределить часы вручную</b><small>Сами решаете, сколько времени считать как 100%, 125% и 150%</small></span>
+          <span class="switch"><input type="checkbox" id="edit-manual"><i></i></span>
         </label>
-        <div class="edit-split-grid" id="edit-split-fields" hidden>
-          <label class="modal-field">100%
-            <input type="text" id="edit-c100" inputmode="numeric" placeholder="0:00" maxlength="5">
-          </label>
-          <label class="modal-field">125%
-            <input type="text" id="edit-c125" inputmode="numeric" placeholder="0:00" maxlength="5">
-          </label>
-          <label class="modal-field">150%
-            <input type="text" id="edit-c150" inputmode="numeric" placeholder="0:00" maxlength="5">
-          </label>
+        <div class="split-rows">
+          <div class="split-row"><label for="edit-p100" class="split-pct c1">100%</label>
+            <span class="time-field"><input type="text" id="edit-p100" inputmode="numeric" placeholder="0:00" autocomplete="off" maxlength="6"><button type="button" class="colon-btn" data-for="edit-p100" aria-label="Вставить двоеточие">:</button><button type="button" class="rest-btn" data-rest="a" title="Записать сюда остаток смены">остаток</button></span></div>
+          <div class="split-row"><label for="edit-p125" class="split-pct c2">125%</label>
+            <span class="time-field"><input type="text" id="edit-p125" inputmode="numeric" placeholder="0:00" autocomplete="off" maxlength="6"><button type="button" class="colon-btn" data-for="edit-p125" aria-label="Вставить двоеточие">:</button><button type="button" class="rest-btn" data-rest="b" title="Записать сюда остаток смены">остаток</button></span></div>
+          <div class="split-row"><label for="edit-p150" class="split-pct c3">150%</label>
+            <span class="time-field"><input type="text" id="edit-p150" inputmode="numeric" placeholder="0:00" autocomplete="off" maxlength="6"><button type="button" class="colon-btn" data-for="edit-p150" aria-label="Вставить двоеточие">:</button><button type="button" class="rest-btn" data-rest="c" title="Записать сюда остаток смены">остаток</button></span></div>
         </div>
-        <div class="edit-split-hint" id="edit-split-hint"></div>
+        <div class="split-info" id="edit-split-info"></div>
+        <button type="button" class="set-btn" id="edit-auto">↺ Как считает приложение</button>
       </div>
+
       <div class="modal-btns">
         <button id="edit-save" class="modal-btn-save">Сохранить</button>
         <button id="edit-cancel" class="modal-btn-cancel">Отмена</button>
