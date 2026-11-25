@@ -1,22 +1,27 @@
 /* ============================ CONSTANTS ============================ */
 const KEY_LOG = "timeTracker.v1";
 const KEY_SETTINGS = "timeTracker.settings.v1";
+const KEY_PLACES = "timeTracker.places.v1";
 const DEFAULT_SETTINGS = {
     dailyNorm: 8.5, monthlyNorm: 182, firstDayOfWeek: 1,
     activityStyle: "calendar", theme: "auto",
     buttonStyle: "electric", borderStyle: "classic",
     clockStyle: "electric", notifyEnable: false,
     uiMode: "new", salaryEnabled: true,
-    spaceStars: true, spaceFlow: true, spacePlanet: true
+    spaceStars: true, spaceFlow: true, spacePlanet: true,
+    navApp: "waze"
 };
 let settings = { ...DEFAULT_SETTINGS };
 let log = [];
+let places = [];
 let startTs = null;
 let calCurrentDate = new Date();
 let notifiedMilestones = { date: null, m100: false, m125: false, m150: false };
 let editingId = null;
+let editingPlaceId = null;
 let ref = null;
 let lastJson = "";
+let audioCtx = null;
 
 /* live-состояние таймера */
 let tsumLog = 0;          // уже записанное за сегодня
@@ -32,8 +37,12 @@ const HOUR = 3600000;
 const MONTH_NAMES = ["Январь","Февраль","Март","Апрель","Май","Июнь",
     "Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
 const TYPE_LABEL = { work: "Обычная смена", off: "Выходной", sick: "Больничный", holiday: "Праздник" };
-const fx = () => settings.uiMode !== "classic";   // «новый» режим: эффекты и графики
+const fx = () => settings.uiMode !== "classic";
 const reduceMotion = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const escHtml = t => String(t)
+    .replace(/\x26/g, "\x26amp;")
+    .replace(/\x3c/g, "\x26lt;")
+    .replace(/\x22/g, "\x26quot;");
 
 const dur = ms => {
     if (isNaN(ms) || ms < 0) ms = 0;
@@ -54,13 +63,12 @@ const tmv = ts => { const d = new Date(ts); return p2(d.getHours()) + ":" + p2(d
 const dayKey = ts => dt(ts);
 const z = v => v > 0 ? dur(v) : "–";
 const buzz = () => { try { navigator.vibrate && navigator.vibrate(30); } catch(e) {} };
-/* нормы считаются в целых минутах — без ошибок округления (8:10 = ровно 490 мин) */
 const normMin = () => Math.round(settings.dailyNorm * 60);
 const normMs = () => normMin() * 60000;
 const norm125Ms = () => (normMin() + 120) * 60000;
 const monthNormMs = () => Math.round(settings.monthlyNorm * 60) * 60000;
 const fmtNorm = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };
-/* разбор ввода нормы → минуты (или null). "8:30", "8,5", "8.5", "8", для дня ещё "830" */
+
 function parseNorm(str, maxH, compact) {
     const t = String(str == null ? "" : str).trim().replace(/\s+/g, "");
     let min = null, m;
@@ -107,7 +115,8 @@ function loadSettings() {
             salaryEnabled: s.salaryEnabled !== false,
             spaceStars: s.spaceStars !== false,
             spaceFlow: (s.spaceFlow !== undefined ? s.spaceFlow : s.spaceWarp) !== false,
-            spacePlanet: s.spacePlanet !== false
+            spacePlanet: s.spacePlanet !== false,
+            navApp: s.navApp === "gmaps" ? "gmaps" : "waze"
         };
     } catch(e) { settings = { ...DEFAULT_SETTINGS }; }
     applyUIStyles();
@@ -142,6 +151,7 @@ function applyUIStyles() {
             else iconWrap.innerHTML = '<span class="live-dot"></span>';
         }
     }
+    if ($("place-nav-app")) $("place-nav-app").value = settings.navApp;
     spaceFxSync();
 }
 
@@ -154,11 +164,11 @@ const newStar = init => ({ x: Math.random() * SPACE.w, y: init ? Math.random() *
 function spaceResize() {
     const cv = $("space-canvas");
     if (!cv) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
     SPACE.w = window.innerWidth; SPACE.h = window.innerHeight;
     cv.width = SPACE.w * dpr; cv.height = SPACE.h * dpr;
     cv.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
-    SPACE.stars = Array.from({ length: Math.round(Math.min(190, SPACE.w * SPACE.h / 4300)) }, () => newStar(true));
+    SPACE.stars = Array.from({ length: Math.round(Math.min(180, SPACE.w * SPACE.h / 4500)) }, () => newStar(true));
 }
 function spaceFrame(t) {
     const cv = $("space-canvas");
@@ -167,12 +177,11 @@ function spaceFrame(t) {
     const dt = Math.min(.05, (t - (SPACE.last || t)) / 1000);
     SPACE.last = t;
     const ts = $("t-screen");
-    const running = document.body.classList.contains("running") && settings.spaceFlow && ts && !ts.hidden;   // только на экране таймера
-    SPACE.flow += ((running ? 1 : 0) - SPACE.flow) * .02;            // очень плавное включение и затухание
+    const running = document.body.classList.contains("running") && settings.spaceFlow && ts && !ts.hidden;
+    SPACE.flow += ((running ? 1 : 0) - SPACE.flow) * .02;
     const W = SPACE.w, H = SPACE.h, fl = SPACE.flow;
     g.clearRect(0, 0, W, H);
     SPACE.stars.forEach(st => {
-        // спокойный полёт: звёзды плывут чуть быстрее и мягко светятся — без лучей и разлёта
         st.y += (5 + 14 * st.z) * dt * (1 + .7 * fl);
         st.x -= 2 * st.z * dt * (1 + 2.2 * fl);
         if (st.y > H + 10) { st.x = Math.random() * W; st.y = -4; }
@@ -182,7 +191,6 @@ function spaceFrame(t) {
         g.fillStyle = st.c;
         g.beginPath(); g.arc(st.x, st.y, (.5 + st.z * 1.4) * (1 + .15 * fl), 0, 6.2832); g.fill();
     });
-    // падающие звёзды
     if (t > SPACE.nextMeteor) {
         SPACE.nextMeteor = t + 4500 + Math.random() * 6000;
         const ang = .5 + Math.random() * .5;
@@ -263,13 +271,239 @@ async function initSync() {
     } catch(e) { setSync("Только это устройство"); }
 }
 
+/* ============================ PLACES / NAVIGATION ============================ */
+function loadPlaces() {
+    try {
+        const raw = JSON.parse(localStorage.getItem(KEY_PLACES) || "[]");
+        places = Array.isArray(raw) ? raw : [];
+    } catch (e) { places = []; }
+}
+function savePlaces() {
+    try { localStorage.setItem(KEY_PLACES, JSON.stringify(places)); } catch (e) {}
+}
+function wazeUrl(lat, lon) {
+    return `https://waze.com/ul?ll=${encodeURIComponent(lat)},${encodeURIComponent(lon)}&navigate=yes`;
+}
+function gmapsUrl(lat, lon) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lat)},${encodeURIComponent(lon)}`;
+}
+function getNavUrl(place, appOverride) {
+    const app = appOverride || ($("place-nav-app") && $("place-nav-app").value) || settings.navApp || "waze";
+    return app === "gmaps" ? gmapsUrl(place.lat, place.lon) : wazeUrl(place.lat, place.lon);
+}
+function openExternalNav(url) {
+    const cap = window.Capacitor;
+    const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
+    if (native) {
+        const B = cap.Plugins && cap.Plugins.Browser;
+        if (B && B.open) { B.open({ url }).catch(() => window.open(url, "_system")); return; }
+        window.open(url, "_system");
+        return;
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
+}
+async function reverseGeocode(lat, lon) {
+    try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 3500);
+        const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&accept-language=ru`,
+            { signal: ctrl.signal }
+        );
+        clearTimeout(timer);
+        if (!res.ok) return "";
+        const data = await res.json();
+        return data.display_name ? String(data.display_name).split(",").slice(0, 3).join(", ") : "";
+    } catch (e) { return ""; }
+}
+function captureCurrentLocation() {
+    if (!navigator.geolocation) {
+        toast("Геолокация не поддерживается на этом устройстве");
+        return;
+    }
+    const btn = $("btn-save-loc");
+    const titleInput = $("place-new-title");
+    const manualTitle = (titleInput ? titleInput.value : "").trim();
+    if (btn) btn.disabled = true;
+    toast("Определяю координаты…");
+
+    navigator.geolocation.getCurrentPosition(
+        async pos => {
+            if (btn) btn.disabled = false;
+            const lat = Number(pos.coords.latitude.toFixed(6));
+            const lon = Number(pos.coords.longitude.toFixed(6));
+            const id = Date.now();
+            const coordsLabel = `${lat}, ${lon}`;
+            const item = {
+                id,
+                title: manualTitle || coordsLabel,
+                address: "",
+                lat,
+                lon,
+                ts: id
+            };
+            places.unshift(item);
+            if (titleInput) titleInput.value = "";
+            savePlaces();
+            renderPlaces();
+            toast("Точка сохранена");
+
+            const address = await reverseGeocode(lat, lon);
+            if (address) {
+                const target = places.find(p => p.id === id);
+                if (target) {
+                    target.address = address;
+                    if (!manualTitle && target.title === coordsLabel) {
+                        target.title = address;
+                    }
+                    savePlaces();
+                    renderPlaces();
+                }
+            }
+        },
+        err => {
+            if (btn) btn.disabled = false;
+            const msg = err.code === 1
+                ? "Доступ к геолокации запрещён"
+                : err.code === 3
+                    ? "Время ожидания геолокации истекло"
+                    : "Не удалось получить геопозицию";
+            toast(msg);
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+    );
+}
+function renderPlaces() {
+    const listEl = $("places-list");
+    if (!listEl) return;
+    const q = ($("place-search")?.value || "").trim().toLowerCase();
+    const filtered = places.filter(p => {
+        if (!q) return true;
+        const hay = `${p.title} ${p.address || ""} ${p.lat} ${p.lon} ${dt(p.ts)}`.toLowerCase();
+        return hay.includes(q);
+    });
+    if (!filtered.length) {
+        listEl.innerHTML = `<div class="places-empty">${places.length ? "Ничего не найдено по запросу" : "Сохранённых точек пока нет.<br>Нажмите «Сохранить точку», чтобы запомнить текущее место."}</div>`;
+        return;
+    }
+    const currentApp = ($("place-nav-app")?.value || settings.navApp || "waze");
+    const altApp = currentApp === "waze" ? "gmaps" : "waze";
+    const altLabel = altApp === "gmaps" ? "Maps" : "Waze";
+
+    listEl.innerHTML = filtered.map(p => {
+        const href = getNavUrl(p, currentApp);
+        const altHref = getNavUrl(p, altApp);
+        const meta = `${dt(p.ts)} ${tmv(p.ts)} · ${p.lat}, ${p.lon}`;
+        if (editingPlaceId === p.id) {
+            return `
+              <div class="place-item editing" data-id="${p.id}">
+                <input type="text" class="place-rename-input" data-rename-input="${p.id}" value="${escHtml(p.title)}" maxlength="120" autocomplete="off">
+                <div class="place-btns">
+                  <button type="button" class="place-save-btn" data-save-place="${p.id}" title="Сохранить название">✓</button>
+                  <button type="button" class="place-del" data-cancel-place="${p.id}" title="Отмена">×</button>
+                </div>
+              </div>`;
+        }
+        return `
+          <div class="place-item" data-id="${p.id}">
+            <a class="place-main" href="${href}" data-nav-url="${href}" target="_blank" rel="noopener noreferrer">
+              <div class="place-title">${escHtml(p.title)}</div>
+              <div class="place-meta">${escHtml(meta)}</div>
+            </a>
+            <div class="place-btns">
+              <a class="place-alt" href="${altHref}" data-nav-url="${altHref}" target="_blank" rel="noopener noreferrer" title="Открыть в ${altLabel}">${altLabel}</a>
+              <button type="button" class="place-edit" data-edit-place="${p.id}" title="Переименовать" aria-label="Переименовать">✎</button>
+              <button type="button" class="place-del" data-del="${p.id}" title="Удалить точку" aria-label="Удалить точку">×</button>
+            </div>
+          </div>`;
+    }).join("");
+
+    if (editingPlaceId !== null) {
+        const inp = listEl.querySelector(`[data-rename-input="${editingPlaceId}"]`);
+        if (inp) { inp.focus(); inp.select(); }
+    }
+}
+function commitPlaceRename(id) {
+    const inp = document.querySelector(`[data-rename-input="${id}"]`);
+    const target = places.find(p => p.id === id);
+    if (inp && target) {
+        const val = inp.value.trim();
+        if (val) {
+            target.title = val;
+            savePlaces();
+            toast("Название обновлено");
+        }
+    }
+    editingPlaceId = null;
+    renderPlaces();
+}
+function setupPlaces() {
+    loadPlaces();
+    if ($("place-nav-app")) {
+        $("place-nav-app").value = settings.navApp;
+        $("place-nav-app").onchange = () => {
+            settings.navApp = $("place-nav-app").value === "gmaps" ? "gmaps" : "waze";
+            saveSettings();
+            renderPlaces();
+        };
+    }
+    if ($("btn-save-loc")) $("btn-save-loc").onclick = captureCurrentLocation;
+    if ($("place-new-title")) {
+        $("place-new-title").onkeydown = e => {
+            if (e.key === "Enter") { e.preventDefault(); captureCurrentLocation(); }
+        };
+    }
+    if ($("place-search")) $("place-search").oninput = renderPlaces;
+    if ($("places-list")) {
+        $("places-list").addEventListener("click", e => {
+            const navLink = e.target.closest("[data-nav-url]");
+            if (navLink) {
+                e.preventDefault();
+                openExternalNav(navLink.dataset.navUrl);
+                return;
+            }
+            const editBtn = e.target.closest("[data-edit-place]");
+            if (editBtn) {
+                editingPlaceId = Number(editBtn.dataset.editPlace);
+                renderPlaces();
+                return;
+            }
+            const saveBtn = e.target.closest("[data-save-place]");
+            if (saveBtn) {
+                commitPlaceRename(Number(saveBtn.dataset.savePlace));
+                return;
+            }
+            const cancelBtn = e.target.closest("[data-cancel-place]");
+            if (cancelBtn) {
+                editingPlaceId = null;
+                renderPlaces();
+                return;
+            }
+            const delBtn = e.target.closest("[data-del]");
+            if (!delBtn) return;
+            const id = Number(delBtn.dataset.del);
+            places = places.filter(p => p.id !== id);
+            if (editingPlaceId === id) editingPlaceId = null;
+            savePlaces();
+            renderPlaces();
+            toast("Точка удалена");
+        });
+        $("places-list").addEventListener("keydown", e => {
+            if (editingPlaceId === null) return;
+            if (e.key === "Enter") { e.preventDefault(); commitPlaceRename(editingPlaceId); }
+            if (e.key === "Escape") { e.preventDefault(); editingPlaceId = null; renderPlaces(); }
+        });
+    }
+    renderPlaces();
+}
+
 /* ============================ CALC ============================ */
-function calc() {
+function calc(records = log) {
     const out = {}, acc = {};
     const T1 = normMs(), T2 = norm125Ms();
-    log.slice().sort((a,b) => a.start - b.start).forEach(r => {
+    records.slice().sort((a,b) => a.start - b.start).forEach(r => {
         const k = dayKey(r.start);
-        if (r.split && !noWork(r)) {                        // часы распределены вручную
+        if (r.split && !noWork(r)) {
             const a = Math.max(0, +r.split.a || 0), b = Math.max(0, +r.split.b || 0), c = Math.max(0, +r.split.c || 0);
             out[r.id] = { d: a + b + c, a, b, c, manual: true };
             acc[k] = (acc[k] || 0) + a + b + c;
@@ -348,7 +582,6 @@ function paintLegend() {
 }
 function paintLive(cur) { ring(cur); paintProgress(cur); }
 
-/* секундная стрелка + плавное обновление каждую секунду */
 function frame() {
     if (startTs === null) { raf = null; return; }
     const elapsed = Math.max(0, Date.now() - startTs);
@@ -420,16 +653,19 @@ function confetti(power = 1) {
 /* ============================ NOTIFICATIONS ============================ */
 function playAudioSignal() {
     try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
         osc.type = "sine";
-        osc.frequency.setValueAtTime(587.33, ctx.currentTime);
-        osc.frequency.setValueAtTime(880, ctx.currentTime + 0.15);
-        gain.gain.setValueAtTime(0.3, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
-        osc.connect(gain); gain.connect(ctx.destination);
-        osc.start(); osc.stop(ctx.currentTime + 0.5);
+        osc.frequency.setValueAtTime(587.33, audioCtx.currentTime);
+        osc.frequency.setValueAtTime(880, audioCtx.currentTime + 0.15);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.5);
     } catch(e) {}
 }
 function triggerNotification(title, body) {
@@ -515,7 +751,6 @@ function render() {
     renderTimeline();
     renderWeekStrip();
     if (run) {
-        // запись добавлена/изменена/удалена или таймер только запущен — вехи пересчитываем молча
         if (milestoneFor !== startTs || tsumLog !== lastTsumLog) { syncMilestones(cur); milestoneFor = startTs; }
         lastTsumLog = tsumLog;
     } else {
@@ -529,8 +764,8 @@ function render() {
     const { start: mStart, end: mEnd } = monthBounds(y, m);
     const monthLog = log.filter(r => r.start >= mStart && r.start <= mEnd);
 
-    const ccm = calc();
-    const mMs = monthLog.reduce((a, r) => a + ((ccm[r.id] || {}).d || 0), 0);
+    const cc = calc();
+    const mMs = monthLog.reduce((a, r) => a + ((cc[r.id] || {}).d || 0), 0);
     const mNormMs = monthNormMs();
     const pct = Math.min(100, Math.round(mMs / mNormMs * 100));
     if ($("month-sum")) {
@@ -541,7 +776,7 @@ function render() {
     }
 
     const list = monthLog.slice().sort((a, b) => a.start - b.start);
-    const totalMs = list.reduce((a, r) => a + ((ccm[r.id] || {}).d || 0), 0);
+    const totalMs = list.reduce((a, r) => a + ((cc[r.id] || {}).d || 0), 0);
     if ($("cnt")) $("cnt").textContent = list.length ? "Записей за месяц: " + list.length : "";
     if ($("total")) $("total").textContent = list.length ? "Итого за месяц: " + dur(totalMs) : "";
     if ($("clear")) $("clear").hidden = !log.length;
@@ -552,7 +787,6 @@ function render() {
     const rows = $("rows");
     if (rows) {
         rows.innerHTML = "";
-        const cc = calc();
         const T = { d: 0, a: 0, b: 0, c: 0 };
         list.forEach((r, i) => {
             const c = cc[r.id] || { d: r.end - r.start, a: 0, b: 0, c: 0 };
@@ -572,7 +806,7 @@ function render() {
                 if (k === 2) td.className = "wd";
                 if (k === 5) {
                     td.className = "du";
-                    if (c.manual) {                             // метка: часы распределены вручную
+                    if (c.manual) {
                         td.title = "Часы распределены вручную";
                         const tag = document.createElement("span");
                         tag.className = "tag-manual"; tag.textContent = "✎";
@@ -587,10 +821,10 @@ function render() {
             const td = document.createElement("td");
             td.className = "row-btns";
             const bEdit = document.createElement("button");
-            bEdit.className = "edit"; bEdit.textContent = "✎"; bEdit.title = "Редактировать";
+            bEdit.className = "edit"; bEdit.textContent = "✎"; bEdit.title = "Редактировать"; bEdit.setAttribute("aria-label", "Редактировать запись");
             bEdit.onclick = () => openEdit(r.id);
             const bDel = document.createElement("button");
-            bDel.className = "del"; bDel.textContent = "×"; bDel.title = "Удалить";
+            bDel.className = "del"; bDel.textContent = "×"; bDel.title = "Удалить"; bDel.setAttribute("aria-label", "Удалить запись");
             bDel.onclick = () => {
                 if (!confirm("Удалить запись " + dt(r.start) + " " + tm(r.start) + "—" + tm(r.end) + "?")) return;
                 log = log.filter(x => x.id !== r.id);
@@ -616,6 +850,8 @@ function render() {
     }
     const a = $("a-screen");
     if (a && !a.hidden) renderActivityView();
+    const p = $("p-screen");
+    if (p && !p.hidden) renderPlaces();
     const ss = $("s-screen");
     if (ss && !ss.hidden) renderSalary();
     const hs = $("h-screen");
@@ -678,7 +914,6 @@ function renderActivityView() {
     runCountUps(container);
 }
 
-/* ---------- «Галактика» и «Орбиты» ---------- */
 function spaceDayInfo(y, m) {
     const types = {};
     log.forEach(r => {
@@ -718,12 +953,12 @@ function renderGalaxyView(container) {
     const { perDay, types } = spaceDayInfo(y, m);
     const total = Object.values(perDay).reduce((a, b) => a + b, 0);
     const cx = 160, cy = 165, todayStr = dt(Date.now());
-    const pos = d => {                                      // две ветви спирали: чётные и нечётные дни
+    const pos = d => {
         const arm = d % 2, idx = Math.floor(d / 2), th = idx * .52 + arm * Math.PI - .6, r = 34 + idx * 6.6;
         return [cx + r * Math.cos(th), cy + r * Math.sin(th) * .93];
     };
     let dust = "";
-    for (let i = 0; i < 80; i++) {                          // фоновая пыль: детерминированные точки
+    for (let i = 0; i < 80; i++) {
         const a = i * 2.39996, rr = 14 + (i * 37) % 138;
         dust += `<circle cx="${(cx + rr * Math.cos(a)).toFixed(1)}" cy="${(cy + rr * Math.sin(a) * .93).toFixed(1)}" r="${(.4 + (i % 3) * .3).toFixed(1)}" fill="#fff" opacity="${(.15 + (i % 5) * .07).toFixed(2)}"/>`;
     }
@@ -817,9 +1052,9 @@ function bindMonthNav(prev, next) {
 }
 function monthHead(prev, next, y, m) {
     return `<div class="act-head">
-        <button class="icon-btn" id="${prev}" title="Предыдущий месяц">◄</button>
+        <button class="icon-btn" id="${prev}" title="Предыдущий месяц" aria-label="Предыдущий месяц">◄</button>
         <div class="act-title">${MONTH_NAMES[m]} ${y}</div>
-        <button class="icon-btn" id="${next}" title="Следующий месяц">►</button>
+        <button class="icon-btn" id="${next}" title="Следующий месяц" aria-label="Следующий месяц">►</button>
       </div>`;
 }
 
@@ -911,7 +1146,7 @@ function renderTrend(box) {
       <svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="График накопления часов за месяц">
         <defs>
           <linearGradient id="trGrad" x1="0" x2="1"><stop offset="0" style="stop-color:var(--go2)"/><stop offset="1" style="stop-color:var(--neon)"/></linearGradient>
-          <linearGradient id="trFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--neon)" stop-opacity=".30"/><stop offset="1" stop-color="#00ffcc" stop-opacity="0"/></linearGradient>
+          <linearGradient id="trFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--neon)" stop-opacity=".30"/><stop offset="1" style="stop-color="#00ffcc" stop-opacity="0"/></linearGradient>
         </defs>
         ${grid}${xl}
         <line class="tr-pace" x1="${X(0)}" y1="${Y(0)}" x2="${X(lastDay)}" y2="${Y(normH)}"/>
@@ -1065,6 +1300,7 @@ function setupFx() {
             rw.style.transform = `perspective(700px) rotateY(${(dx * 9).toFixed(2)}deg) rotateX(${(-dy * 9).toFixed(2)}deg)`;
         });
         ts.addEventListener("pointerleave", () => { rw.style.transform = ""; });
+        window.addEventListener("blur", () => { rw.style.transform = ""; });
     }
 }
 
@@ -1161,11 +1397,11 @@ function renderHeatmapView(container) {
     html += `</div></div>
     <div class="heat-legend">
       <span><i class="heat-cell h0"></i>0</span>
-      <span><i class="heat-cell h1"></i>&lt;60%</span>
+      <span><i class="heat-cell h1"></i><60%</span>
       <span><i class="heat-cell h2"></i>60–99%</span>
       <span><i class="heat-cell h3"></i>100%</span>
       <span><i class="heat-cell h4"></i>125%</span>
-      <span><i class="heat-cell h5"></i>&gt;150%</span>
+      <span><i class="heat-cell h5"></i>>150%</span>
     </div></div>`;
     container.innerHTML = html;
     bindMonthNav("hm-prev", "hm-next");
@@ -1267,16 +1503,13 @@ function renderDonutView(container) {
 }
 
 /* ============================ EDIT ============================ */
-/* ---------- редактирование записи: дата, время и ручная разбивка 100% / 125% / 150% ---------- */
 const SPLIT_IDS = { a: "edit-p100", b: "edit-p125", c: "edit-p150" };
 
-/* "5:00", "5,5", "0", пусто → минуты (0 допустим); неверный ввод → null */
 function parseHM0(str) {
     const t = String(str == null ? "" : str).trim();
     if (t === "" || /^0+([:.,]0*)?$/.test(t)) return 0;
     return parseNorm(t, 24, false);
 }
-/* что получится из полей окна: дата + начало/конец (секунды не теряем, если время не менялось) */
 function readEditTimes(r) {
     const dv = $("edit-date").value, old = new Date(r.start);
     let y = old.getFullYear(), mo = old.getMonth(), da = old.getDate();
@@ -1291,13 +1524,9 @@ function readEditTimes(r) {
     if (en <= st) en += 864e5;
     return { t, st, en };
 }
-/* как распределило бы приложение само */
 function autoSplitFor(rec) {
-    const saved = log;
-    log = log.map(x => x.id === rec.id ? { ...rec, split: undefined } : x);
-    const c = calc()[rec.id];
-    log = saved;
-    return c || { a: 0, b: 0, c: 0, d: 0 };
+    const temp = log.map(x => x.id === rec.id ? { ...rec, split: undefined } : x);
+    return calc(temp)[rec.id] || { a: 0, b: 0, c: 0, d: 0 };
 }
 function editSplitFill(v) {
     Object.keys(SPLIT_IDS).forEach(k => { const m = Math.round((v[k] || 0) / 60000); $(SPLIT_IDS[k]).value = Math.floor(m / 60) + ":" + p2(m % 60); });
@@ -1410,10 +1639,8 @@ function previewManual() {
     const st = new Date(y, mo - 1, da, +a.slice(0,2), +a.slice(3,5)).getTime();
     let en = new Date(y, mo - 1, da, +b.slice(0,2), +b.slice(3,5)).getTime();
     if (en <= st) en += 864e5;
-    const saved = log;
-    log = log.concat([{ id: "__preview", start: st, end: en, type: "work" }]);
-    const c = calc()["__preview"] || { a: 0, b: 0, c: 0 };
-    log = saved;
+    const temp = log.concat([{ id: "__preview", start: st, end: en, type: "work" }]);
+    const c = calc(temp)["__preview"] || { a: 0, b: 0, c: 0 };
     $("pv").innerHTML = `Длительность: <b>${dur(en - st)}</b><br>` +
         `<span style="font-size:12px">100%: ${z(c.a)} · 125%: ${z(c.b)} · 150%: ${z(c.c)}</span>`;
     $("add").disabled = false;
@@ -1455,7 +1682,6 @@ function getExportRange() {
     }
     return { y, m, ...monthBounds(y, m) };
 }
-/* ---------- данные отчёта ---------- */
 function reportData() {
     const { y, m, start, end } = getExportRange();
     const list = log.filter(r => r.start >= start && r.start <= end).sort((a, b) => a.start - b.start);
@@ -1470,7 +1696,7 @@ function reportData() {
             dur(c.d), z(c.a), z(c.b), z(c.c)];
     });
     return {
-        y, m, list, rows, T, list,
+        y, m, list, rows, T,
         title: "Табель учёта времени — " + MONTH_NAMES[m] + " " + y,
         headers: ["№", "Дата", "День", "Начало", "Конец", "За день", "100%", "125%", "150%"],
         foot: ["", "Итого", "", "", "", dur(T.d), z(T.a), z(T.b), z(T.c)],
@@ -1478,13 +1704,10 @@ function reportData() {
     };
 }
 
-/* ---------- PDF без библиотек: страницы рисуются на canvas и упаковываются в PDF ---------- */
 function buildReportPDF(d) {
-    /* Всегда ОДИН лист А4: строки сжимаются, а при большом числе записей таблица
-       делится на 2–3 колонки рядом (в компактном виде: без секунд, дата ДД.ММ). */
     const W = 1240, H = 1754, M = 70, BOTTOM = 90, TOP = 215, HEAD0 = 60, GAP = 28;
     const FONT = "Arial, Helvetica, sans-serif";
-    const base = [50, 150, 78, 166, 118, 130, 130, 130, 148];       // сумма = W - 2M = 1100
+    const base = [50, 150, 78, 166, 118, 130, 130, 130, 148];
     const n = d.rows.length;
     const plan = k => {
         const per = Math.ceil(n / k), head = k === 1 ? HEAD0 : 40, foot = k === 1 ? 1 : 1.3;
@@ -1499,7 +1722,7 @@ function buildReportPDF(d) {
     const rows = compact ? d.rows.map(r => [r[0], r[1].slice(0, 5), r[2], cmp(r[3]), cmp(r[4]), cmp(r[5]), cmp(r[6]), cmp(r[7]), cmp(r[8])]) : d.rows;
     const foot = compact ? d.foot.map(cmp) : d.foot;
     const bw = (W - 2 * M - GAP * (k - 1)) / k;
-    const cbase = compact ? [40, 74, 48, 82, 76, 78, 76, 76, 76] : base;     // в компактном виде колонки ровнее
+    const cbase = compact ? [40, 74, 48, 82, 76, 78, 76, 76, 76] : base;
     const cSum = cbase.reduce((a, b) => a + b, 0);
     const cols = cbase.map(c => c * bw / cSum);
 
@@ -1546,7 +1769,7 @@ function buildReportPDF(d) {
         g.strokeRect(x0, TOP, bw, y - TOP);
         bottomY = Math.max(bottomY, y);
     }
-    if (compact) {                           // итоговая полоса на всю ширину
+    if (compact) {
         const y = bottomY + 10, h = Math.round(rowH * 1.3);
         g.fillStyle = "#e1eee5"; g.fillRect(M, y, W - 2 * M, h);
         g.strokeStyle = "#9db3a6"; g.lineWidth = 2; g.strokeRect(M, y, W - 2 * M, h);
@@ -1596,7 +1819,6 @@ function bytesToB64(bytes) {
     return btoa(s);
 }
 
-/* ---------- отправка файла: Android (Capacitor) → Web Share → скачивание ---------- */
 async function shareFile(name, mime, base64, title) {
     const cap = window.Capacitor;
     const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
@@ -1645,7 +1867,6 @@ async function exportPDF() {
     } catch (e) { alert("Ошибка создания PDF: " + ((e && e.message) || e)); }
 }
 
-/* ---------- печать (браузер): скрытый iframe вместо всплывающего окна ---------- */
 function printReport() {
     const d = reportData();
     if (!d) return;
@@ -1661,10 +1882,9 @@ function printReport() {
     f.srcdoc = html;
 }
 
-
 /* ============================ ЭКСПОРТ: CSV / ODS / HTML / TXT / JSON ============================ */
 function reportHtml(d) {
-    const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const esc = t => String(t).replace(/\x26/g, "\x26amp;").replace(/\x3c/g, "\x26lt;");
     const rowsHtml = d.rows.map(r => "<tr>" + r.map(c => `<td>${esc(c)}</td>`).join("") + "</tr>").join("");
     return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(d.title)}</title>
     <style>body{font-family:Arial,sans-serif;padding:20px;color:#111}h1{font-size:20px;margin:0 0 12px}
@@ -1673,7 +1893,6 @@ function reportHtml(d) {
     <h1>${esc(d.title)}</h1><table><thead><tr>${d.headers.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>
     <tbody>${rowsHtml}</tbody><tfoot><tr>${d.foot.map(c => `<td>${esc(c)}</td>`).join("")}</tr></tfoot></table></body></html>`;
 }
-/* одна и та же таблица для CSV / XLSX / ODS (формат понимает и наш импорт) */
 function tableData(d) {
     const cc = calc();
     const header = ["№", "Дата", "День", "Начало", "Конец", "Тип", "За день", "100%", "125%", "150%"];
@@ -1716,9 +1935,8 @@ async function exportAs(kind) {
     const ok = await shareFile(name, mime, b64, d.title);
     if (ok) { closeExportModal(); toast("Файл готов: " + name.split(".").pop().toUpperCase()); }
 }
-/* полная резервная копия: записи + настройки + ЗП + порядок блоков */
 async function exportBackup() {
-    const data = { app: "timeTracker", version: 2, exported: new Date().toISOString(), log, settings, salary: sal, order: readOrder() };
+    const data = { app: "timeTracker", version: 2, exported: new Date().toISOString(), log, places, settings, salary: sal, order: readOrder() };
     const ok = await shareFile("time-backup-" + localDateValue() + ".json", "application/json", textB64(JSON.stringify(data, null, 1)), "Резервная копия «Учёт времени»");
     if (ok) { closeExportModal(); toast("Резервная копия готова"); }
 }
@@ -1742,7 +1960,8 @@ async function exportXLSX() {
     const ok = await shareFile(d.file + ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b64, d.title);
     if (ok) { closeExportModal(); toast("Excel готов"); }
 }
-/* ============================ ИМПОРТ: JSON / CSV / TSV / TXT / XLSX / XLS / ODS / HTML ============================ */
+
+/* ============================ ИМПОРТ ============================ */
 function parseDateCell(v) {
     if (typeof v === "number" && v >= 1) { const t = Math.round((v - 25569) * 864e5), d = new Date(t); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() }; }
     if (v instanceof Date) return { y: v.getFullYear(), m: v.getMonth() + 1, d: v.getDate() };
@@ -1750,17 +1969,17 @@ function parseDateCell(v) {
     let m = t.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})/);
     if (m) return { y: +m[1], m: +m[2], d: +m[3] };
     m = t.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/);
-    if (m) { let y = +m[3]; if (y < 100) y += 2000; return { y, m: +m[2], d: +m[1] }; }
+    if (m) { let y = +m[3]; if (y < 100) y += y < 70 ? 2000 : 1900; return { y, m: +m[2], d: +m[1] }; }
     return null;
 }
-function parseTimeCell(v) {           // → секунды от начала суток или null
+function parseTimeCell(v) {
     if (typeof v === "number") { const f = v - Math.floor(v); return v >= 0 && v < 2 ? Math.round(f * 86400) : null; }
     if (v instanceof Date) return v.getHours() * 3600 + v.getMinutes() * 60 + v.getSeconds();
     const m = String(v == null ? "" : v).trim().match(/^(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*(am|pm)?$/i);
     if (!m) return null;
     let h = +m[1];
     if (m[4]) { h %= 12; if (/pm/i.test(m[4])) h += 12; }
-    return h > 24 || +m[2] > 59 ? null : h * 3600 + +m[2] * 60 + (+m[3] || 0);
+    return h > 24 || (h === 24 && (+m[2] > 0 || (+m[3] || 0) > 0)) || +m[2] > 59 ? null : h * 3600 + +m[2] * 60 + (+m[3] || 0);
 }
 function mapType(v) {
     const t = String(v == null ? "" : v).toLowerCase();
@@ -1769,12 +1988,11 @@ function mapType(v) {
     if (/праздн|holiday/.test(t)) return "holiday";
     return "work";
 }
-/* таблица (массив строк) → записи */
 function recordsFromTable(rows) {
     rows = rows.filter(r => Array.isArray(r) && r.some(c => String(c == null ? "" : c).trim() !== ""));
     if (!rows.length) return [];
     let hi = -1, di = -1, si = -1, ei = -1, ti = -1, gi = -1;
-    for (let i = 0; i < Math.min(rows.length, 12); i++) {              // шапка может быть не первой строкой (заголовок отчёта сверху)
+    for (let i = 0; i < Math.min(rows.length, 12); i++) {
         const hdr = rows[i].map(c => String(c == null ? "" : c).toLowerCase().trim());
         const find = re => hdr.findIndex(x => re.test(x));
         const d0 = find(/дат|date|числ/), s0 = find(/нач|start|from|приход|вход|^с$/), t0 = find(/^тип|type|вид|статус/);
@@ -1798,11 +2016,10 @@ function recordsFromTable(rows) {
     const out = [];
     data.forEach(r => {
         const d = parseDateCell(r[di]);
-        if (!d) return;                                              // шапка, «Итого» и пустые строки пропускаем
+        if (!d) return;
         const base = new Date(d.y, d.m - 1, d.d).getTime();
         const ss = si >= 0 ? parseTimeCell(r[si]) : null, es = ei >= 0 ? parseTimeCell(r[ei]) : null;
         let type = ti >= 0 ? mapType(r[ti]) : "work";
-        // в PDF/HTML/TXT-отчётах тип записан прямо в колонке «Начало» («Больничный», «Праздник»)
         if (ti < 0 && si >= 0 && ss === null && /[a-zа-яё]/i.test(String(r[si] == null ? "" : r[si]))) type = mapType(r[si]);
         let st, en;
         if (type === "off" || type === "sick") { st = base + (ss !== null ? ss : 28800) * 1000; en = st; }
@@ -1860,7 +2077,6 @@ function addRecords(recs) {
     log.sort((a, b) => a.start - b.start);
     return { added, dup };
 }
-/* кодировка: UTF-8 → UTF-16 (с BOM) → Windows-1251 (русский Excel сохраняет CSV именно так) */
 function decodeText(buf) {
     const u = new Uint8Array(buf);
     if (u[0] === 0xFF && u[1] === 0xFE) return new TextDecoder("utf-16le").decode(buf);
@@ -1868,16 +2084,14 @@ function decodeText(buf) {
     try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); }
     catch (e) { try { return new TextDecoder("windows-1251").decode(buf); } catch (e2) { return new TextDecoder().decode(buf); } }
 }
-/* CSV/TSV, а если разделителей нет (текстовый отчёт .txt) — колонки по 2+ пробелам */
 function tableFromText(text) {
     const rows = parseDelimited(text);
     if (rows.some(r => r.length > 1)) return rows;
     return text.replace(/^\uFEFF/, "").split(/\r?\n/).map(l => l.split(/\t|\s{2,}/).map(c => c.trim()).filter(Boolean));
 }
-/* что внутри файла → {records, extra} */
 async function readImportFile(file) {
     const ext = (file.name.split(".").pop() || "").toLowerCase();
-    const needLib = () => { if (typeof XLSX === "undefined") throw new Error("Для Excel/ODS нужна библиотека xlsx (интернет или локальный xlsx.full.min.js)"); };
+    const needLib = () => { if (typeof XLSX === "undefined") throw new Error("Для Excel/ODS нужна библиотека xlsx (интернет или локальный файл xlsx.full.min.js)"); };
     if (["xlsx", "xlsm", "xls", "ods"].includes(ext)) {
         needLib();
         const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
@@ -1890,25 +2104,39 @@ async function readImportFile(file) {
         const data = JSON.parse(text.replace(/^\uFEFF/, ""));
         const list = Array.isArray(data) ? data : Array.isArray(data.log) ? data.log : null;
         if (!list) throw new Error("В JSON не найден список записей");
-        if (list.length && typeof list[0] === "object" && !("start" in list[0])) {          // JSON-массив строк-объектов
+        if (list.length && typeof list[0] === "object" && !("start" in list[0])) {
             const keys = Object.keys(list[0]);
             return { records: recordsFromTable([keys].concat(list.map(o => keys.map(k => o[k])))) };
         }
         return { records: list, extra: Array.isArray(data) ? null : data };
     }
     if (ext === "html" || ext === "htm" || /<table/i.test(text)) return { records: recordsFromTable(tableFromHtml(text)) };
-    return { records: recordsFromTable(tableFromText(text)) };        // csv / tsv / txt
+    return { records: recordsFromTable(tableFromText(text)) };
 }
 async function importFile(file) {
     try {
         const { records, extra } = await readImportFile(file);
-        if (!records.length) { alert("В файле «" + file.name + "» не найдено записей. Нужны колонки: Дата, Начало, Конец (и необязательно Тип)."); return; }
+        if (!records.length && !(extra && Array.isArray(extra.places) && extra.places.length)) {
+            alert("В файле «" + file.name + "» не найдено записей. Нужны колонки: Дата, Начало, Конец (и необязательно Тип).");
+            return;
+        }
         const r = addRecords(records);
+        if (extra && Array.isArray(extra.places) && extra.places.length) {
+            const seen = new Set(places.map(p => `${p.lat}_${p.lon}_${p.title}`));
+            extra.places.forEach(p => {
+                if (p && isFinite(+p.lat) && isFinite(+p.lon)) {
+                    const k = `${p.lat}_${p.lon}_${p.title}`;
+                    if (!seen.has(k)) { seen.add(k); places.push(p); }
+                }
+            });
+            savePlaces();
+            renderPlaces();
+        }
         if (extra && (extra.settings || extra.salary) && confirm("В файле есть настройки и данные ЗП. Восстановить их тоже?")) {
             if (extra.settings) { settings = Object.assign({}, DEFAULT_SETTINGS, extra.settings); saveSettings(); }
             if (extra.salary) { sal = Object.assign({}, SAL_DEF, extra.salary); sal.byMonth = sal.byMonth || {}; saveSal(); salInputsFor = null; }
             if (extra.order) writeOrder(extra.order);
-            applyOrder("t-screen"); applyOrder("h-screen"); applyOrder("s-screen");
+            applyOrder("t-screen"); applyOrder("h-screen"); applyOrder("p-screen"); applyOrder("s-screen");
         }
         save(); render();
         toast(`Импорт: добавлено ${r.added}` + (r.dup ? `, дубликатов пропущено ${r.dup}` : ""));
@@ -1926,22 +2154,24 @@ function movePill() {
     pill.style.height = on.offsetHeight + "px";
     pill.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
 }
+function activateTab(k) {
+    const tabs = { t: "t-screen", h: "h-screen", a: "a-screen", p: "p-screen", m: "m-screen", s: "s-screen" };
+    const navs = { t: "n-t", h: "n-h", a: "n-a", p: "n-p", m: "n-m", s: "n-s" };
+    Object.keys(tabs).forEach(tk => {
+        const sec = $(tabs[tk]);
+        if (sec) sec.hidden = (tk !== k);
+        const btn = $(navs[tk]);
+        if (btn) btn.classList.toggle("on", tk === k);
+    });
+    movePill();
+    requestAnimationFrame(movePill);
+    render();
+}
 function setupTabs() {
-    const tabs = { t: "t-screen", h: "h-screen", a: "a-screen", m: "m-screen", s: "s-screen" };
-    const navs = { t: "n-t", h: "n-h", a: "n-a", m: "n-m", s: "n-s" };
-    Object.keys(tabs).forEach(k => {
+    const navs = { t: "n-t", h: "n-h", a: "n-a", p: "n-p", m: "n-m", s: "n-s" };
+    Object.keys(navs).forEach(k => {
         const btn = $(navs[k]);
-        if (!btn) return;
-        btn.onclick = () => {
-            Object.keys(tabs).forEach(tk => {
-                const s = $(tabs[tk]);
-                if (s) s.hidden = (tk !== k);
-                const b = $(navs[tk]);
-                if (b) b.classList.toggle("on", tk === k);
-            });
-            movePill();
-            render();
-        };
+        if (btn) btn.onclick = () => activateTab(k);
     });
     window.addEventListener("resize", movePill);
     requestAnimationFrame(movePill);
@@ -1949,8 +2179,7 @@ function setupTabs() {
 }
 
 /* ============================ SETTINGS MODAL ============================ */
-/* ---------- окно настроек ---------- */
-let settingsSnapshot = null;                       // копия настроек на момент открытия — для отмены предпросмотра
+let settingsSnapshot = null;
 
 function fillSettingsControls() {
     $("set-daily").value = fmtNorm(settings.dailyNorm);
@@ -1980,13 +2209,11 @@ function openSettings() {
     if (body) { body.style.scrollBehavior = "auto"; body.scrollTop = 0; body.style.scrollBehavior = ""; }
     markSettingsChip();
 }
-/* commit === true — настройки сохранены; иначе откатываем предпросмотр темы и стилей */
 function closeSettings(commit) {
     if (commit !== true && settingsSnapshot) { Object.assign(settings, settingsSnapshot); applyUIStyles(); }
     settingsSnapshot = null;
     $("settings-modal").hidden = true;
 }
-/* тема и стили применяются сразу, пока окно открыто; «Отмена» всё вернёт */
 function previewSettings() {
     if (!settingsSnapshot) return;
     settings.theme = $("set-theme").value;
@@ -2009,12 +2236,14 @@ function markSettingsChip() {
     if (body.scrollTop + body.clientHeight >= body.scrollHeight - 4 && secs.length) cur = secs[secs.length - 1].id;
     nav.querySelectorAll(".set-chip").forEach(ch => {
         const on = ch.dataset.go === cur;
-        if (on && !ch.classList.contains("on")) nav.scrollTo({ left: ch.offsetLeft - (nav.clientWidth - ch.offsetWidth) / 2, behavior: "smooth" });
+        if (on && !ch.classList.contains("on")) {
+            nav.scrollTo({ left: ch.offsetLeft - (nav.clientWidth - ch.offsetWidth) / 2, behavior: reduceMotion() ? "auto" : "smooth" });
+        }
         ch.classList.toggle("on", on);
     });
 }
 function resetAllSettings() {
-    if (!confirm("Сбросить все настройки к значениям по умолчанию?\nЗаписи и данные ЗП не затрагиваются.")) return;
+    if (!confirm("Сбросить все настройки к значениям по умолчанию?\nЗаписи, места и данные ЗП не затрагиваются.")) return;
     Object.assign(settings, DEFAULT_SETTINGS);
     saveSettings();
     settingsSnapshot = { ...settings };
@@ -2025,7 +2254,6 @@ function resetAllSettings() {
     render();
     toast("Настройки сброшены");
 }
-/* выпадающие списки data-seg превращаем в сегменты; сам <select> остаётся источником значения */
 function setupSettingsUI() {
     document.querySelectorAll("#settings-modal select[data-seg]").forEach(sel => {
         const box = document.createElement("div");
@@ -2054,7 +2282,7 @@ function setupSettingsUI() {
     });
     ["set-stars", "set-flow", "set-planet"].forEach(id => $(id) && $(id).addEventListener("change", previewSettings));
     const themeSel = $("set-theme");
-    if (themeSel) themeSel.addEventListener("change", () => {        // «Космос» одним нажатием переодевает кнопку, часы и рамки
+    if (themeSel) themeSel.addEventListener("change", () => {
         if (themeSel.value === "space") {
             [["set-btn-style", "cosmic"], ["set-clock-style", "cosmic"], ["set-border-style", "electric"]].forEach(([id, v]) => { $(id).value = v; $(id)._refresh(); });
         }
@@ -2064,7 +2292,7 @@ function setupSettingsUI() {
     const nav = $("set-nav"), body = $("set-body");
     if (nav) nav.querySelectorAll(".set-chip").forEach(ch => ch.addEventListener("click", () => {
         const t = $(ch.dataset.go);
-        if (t && body) body.scrollTo({ top: t.offsetTop - body.offsetTop - 4, behavior: "smooth" });
+        if (t && body) body.scrollTo({ top: t.offsetTop - body.offsetTop - 4, behavior: reduceMotion() ? "auto" : "smooth" });
     }));
     if (body) body.addEventListener("scroll", markSettingsChip, { passive: true });
     if ($("set-reset-all")) $("set-reset-all").onclick = resetAllSettings;
@@ -2095,10 +2323,10 @@ function saveSettingsFromModal() {
         Notification.requestPermission();
     }
     saveSettings();
-    if (!settings.salaryEnabled && $("s-screen") && !$("s-screen").hidden) $("n-t").click();   // вкладка ЗП скрыта — уходим с неё
+    if (!settings.salaryEnabled && $("s-screen") && !$("s-screen").hidden) activateTab("t");
     closeSettings(true);
     movePill();
-    milestoneFor = undefined;   // нормы могли измениться — пересчитать вехи без салюта
+    milestoneFor = undefined;
     render();
     toast("Настройки сохранены");
 }
@@ -2130,16 +2358,17 @@ function setupRipples() {
     }, { passive: true });
 }
 
-
-/* ============================ REORDER: удержание + перетаскивание блоков ============================ */
+/* ============================ REORDER ============================ */
 const KEY_ORDER = "timeTracker.order.v1";
-const ORDER_CONTAINERS = { "t-screen": "t", "h-screen": "h", "s-screen": "s", "activity-view-container": "a" };
+const ORDER_CONTAINERS = { "t-screen": "t", "h-screen": "h", "p-screen": "p", "s-screen": "s", "activity-view-container": "a" };
 const ORDER_DEFAULT = { a: ["act-stats", "act-main", "act-trend", "act-insights"] };
 let reorderBusy = false;
 
 function readOrder() { try { return JSON.parse(localStorage.getItem(KEY_ORDER) || "{}"); } catch(e) { return {}; } }
 function writeOrder(o) { try { localStorage.setItem(KEY_ORDER, JSON.stringify(o)); } catch(e) {} }
-function blockIds(c) { return [...c.children].filter(x => x.id).map(x => x.id); }
+function blockIds(c) {
+    return c ? [...c.children].filter(x => x.id).map(x => x.id) : [];
+}
 
 function applyOrder(cid, ids) {
     const c = $(cid);
@@ -2156,6 +2385,7 @@ function resetOrder() {
     try { localStorage.removeItem(KEY_ORDER); } catch(e) {}
     applyOrder("t-screen", ORDER_DEFAULT.t);
     applyOrder("h-screen", ORDER_DEFAULT.h);
+    applyOrder("p-screen", ORDER_DEFAULT.p);
     applyOrder("s-screen", ORDER_DEFAULT.s);
     applyOrder("activity-view-container", ORDER_DEFAULT.a);
 }
@@ -2163,9 +2393,11 @@ function resetOrder() {
 function setupReorder() {
     ORDER_DEFAULT.t = blockIds($("t-screen"));
     ORDER_DEFAULT.h = blockIds($("h-screen"));
+    ORDER_DEFAULT.p = blockIds($("p-screen"));
     ORDER_DEFAULT.s = blockIds($("s-screen"));
     applyOrder("t-screen");
     applyOrder("h-screen");
+    applyOrder("p-screen");
     applyOrder("s-screen");
 
     const HOLD = 420, TOL = 9;
@@ -2183,7 +2415,7 @@ function setupReorder() {
         }
         return null;
     }
-    const ty = el => {                       // текущий translateY (учитывает идущие анимации)
+    const ty = el => {
         const t = getComputedStyle(el).translate;
         return t && t !== "none" ? parseFloat(t.split(" ")[1]) || 0 : 0;
     };
@@ -2301,11 +2533,9 @@ function setupReorder() {
     };
     document.addEventListener("pointerup", up, { passive: true });
     document.addEventListener("pointercancel", up, { passive: true });
-    // пока блок перетаскивается — экран не должен прокручиваться пальцем
     document.addEventListener("touchmove", e => { if (drag) e.preventDefault(); }, { passive: false });
     document.addEventListener("contextmenu", e => { if (press || drag) e.preventDefault(); });
 }
-
 
 /* ============================ КАЛЬКУЛЯТОР ЗП ============================ */
 const KEY_SAL = "timeTracker.salary.v1";
@@ -2340,7 +2570,6 @@ function fillSalInputs(mk) {
     salInputsFor = mk;
 }
 
-/* итоги месяца: табель берётся из Истории */
 function calcSalary(y, m) {
     const { start, end } = monthBounds(y, m);
     const mLog = log.filter(r => r.start >= start && r.start <= end);
@@ -2415,7 +2644,7 @@ function renderSalResult(S, silent) {
     if (!silent) runCountUps(box);
 }
 
-function renderSalChart(S, silent) {
+function renderSalChart(S) {
     const box = $("blk-sal-chart");
     if (!box) return;
     if (!(S.rate > 0) || S.gross <= 0) { box.innerHTML = ""; return; }
@@ -2440,11 +2669,10 @@ function renderSalary(opts = {}) {
     boxes.forEach(b => b && b.classList.toggle("no-anim", !!opts.silent));
     renderSheet(S, opts.imported);
     renderSalResult(S, opts.silent);
-    renderSalChart(S, opts.silent);
+    renderSalChart(S);
     return S;
 }
 
-/* расчётный листок → PDF → «Поделиться» */
 function buildSlipPDF(S) {
     const W = 1240, H = 1754, M = 80, FONT = "Arial, Helvetica, sans-serif";
     const cv = document.createElement("canvas");
@@ -2511,7 +2739,7 @@ function setupSalary() {
         const mk = monthKey(calCurrentDate.getFullYear(), calCurrentDate.getMonth());
         sal.byMonth[mk] = { bonus: num($("sal-bonus").value), deduct: num($("sal-deduct").value) };
         saveSal();
-        renderSalary({ silent: true });          // пересчёт при вводе — без анимации
+        renderSalary({ silent: true });
     };
     ["sal-rate", "sal-cur", "sal-m125", "sal-m150", "sal-perday", "sal-sick", "sal-tax", "sal-bonus", "sal-deduct"].forEach(id => {
         const el = $(id);
@@ -2533,6 +2761,7 @@ function init() {
     load();
     if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) document.body.classList.add("is-native");
     setupReorder();
+    setupPlaces();
     setupSalary();
     setupTabs();
     render();
@@ -2607,9 +2836,9 @@ function init() {
             }
             log.push({ id: Date.now(), start: st, end: en, type });
             log.sort((x, y2) => x.start - y2.start);
-            calCurrentDate = new Date(y, mo - 1, 1);   // показать месяц новой записи
+            calCurrentDate = new Date(y, mo - 1, 1);
             save(); render();
-            $("n-h").click();
+            activateTab("h");
             toast("Запись добавлена");
             confetti(.35);
         };
@@ -2651,7 +2880,7 @@ function init() {
         });
     });
     document.querySelectorAll(".colon-btn").forEach(b => {
-        b.addEventListener("pointerdown", e => e.preventDefault());   // не закрывать клавиатуру
+        b.addEventListener("pointerdown", e => e.preventDefault());
         b.addEventListener("click", () => {
             const el = $(b.dataset.for);
             if (!el) return;

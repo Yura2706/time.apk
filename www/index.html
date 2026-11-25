@@ -101,9 +101,9 @@
   <section class="screen" id="h-screen" hidden>
     <div class="act-card" id="blk-month" style="margin-bottom:10px; padding:10px 14px;">
       <div class="act-head" style="margin-bottom:0;">
-        <button class="icon-btn" id="hist-prev-month" title="Предыдущий месяц">◄</button>
+        <button class="icon-btn" id="hist-prev-month" title="Предыдущий месяц" aria-label="Предыдущий месяц">◄</button>
         <div class="act-title" id="hist-month-label" style="font-size:15px;">—</div>
-        <button class="icon-btn" id="hist-next-month" title="Следующий месяц">►</button>
+        <button class="icon-btn" id="hist-next-month" title="Следующий месяц" aria-label="Следующий месяц">►</button>
       </div>
     </div>
     <div class="month-sum" id="month-sum"></div>
@@ -135,6 +135,30 @@
     <div id="activity-view-container" style="padding:0;"></div>
   </section>
 
+  <!-- Places -->
+  <section class="screen" id="p-screen" hidden>
+    <div class="act-card" id="blk-places-head" style="margin-bottom:10px; padding:12px 14px;">
+      <div class="act-head" style="margin-bottom:10px;">
+        <div class="act-title" style="font-size:15px;">📍 Места и навигация</div>
+      </div>
+      <div class="places-add-row">
+        <input type="text" id="place-new-title" class="places-search" placeholder="Название места (необязательно)" maxlength="120" autocomplete="off">
+        <button type="button" class="mini-btn" id="btn-save-loc">📌 Сохранить точку</button>
+      </div>
+    </div>
+
+    <div class="chart-card places-card" id="blk-places-search">
+      <div class="places-toolbar">
+        <input type="search" id="place-search" class="places-search" placeholder="Поиск по названию, адресу или дате..." autocomplete="off">
+        <select id="place-nav-app" class="places-nav-select" aria-label="Навигатор по умолчанию">
+          <option value="waze">Waze</option>
+          <option value="gmaps">Google Maps</option>
+        </select>
+      </div>
+      <div class="places-list" id="places-list"></div>
+    </div>
+  </section>
+
   <!-- Manual -->
   <section class="screen" id="m-screen" hidden>
     <div class="form">
@@ -157,9 +181,9 @@
   <section class="screen" id="s-screen" hidden>
     <div class="act-card" id="blk-sal-month" style="padding:10px 14px; margin-bottom:12px;">
       <div class="act-head" style="margin-bottom:0;">
-        <button class="icon-btn" id="sal-prev" title="Предыдущий месяц">◄</button>
+        <button class="icon-btn" id="sal-prev" title="Предыдущий месяц" aria-label="Предыдущий месяц">◄</button>
         <div class="act-title" id="sal-month-label" style="font-size:15px;">—</div>
-        <button class="icon-btn" id="sal-next" title="Следующий месяц">►</button>
+        <button class="icon-btn" id="sal-next" title="Следующий месяц" aria-label="Следующий месяц">►</button>
       </div>
     </div>
 
@@ -204,16 +228,17 @@
     <button id="n-t" class="on"><span class="i">⏱</span>Таймер</button>
     <button id="n-h"><span class="i">☰</span>История</button>
     <button id="n-a"><span class="i">🔥</span>Активность</button>
+    <button id="n-p"><span class="i">📍</span>Места</button>
     <button id="n-m"><span class="i">✎</span>Вручную</button>
     <button id="n-s"><span class="i">💰</span>ЗП</button>
   </nav>
 
   <!-- Export modal -->
   <div class="modal-overlay" id="export-modal" hidden>
-    <div class="modal-card">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="exp-title">
       <div class="modal-head">
-        <h3>Скачать / Экспорт</h3>
-        <button class="modal-close" id="export-close">×</button>
+        <h3 id="exp-title">Скачать / Экспорт</h3>
+        <button class="modal-close" id="export-close" aria-label="Закрыть">×</button>
       </div>
       <label class="modal-field" style="color:var(--mute);">
         Период:
@@ -229,7 +254,7 @@
         <button id="export-txt-btn" class="export-opt-btn"><span>📝</span> Текст .txt</button>
         <button id="export-json-btn" class="export-opt-btn export-wide"><span>💾</span> Резервная копия (JSON) — всё</button>
       </div>
-      <div class="modal-hint">Таблицы выгружаются за выбранный период и открываются в меню «Поделиться»: отправьте файл в мессенджер или на почту, сохраните на устройство. <b>Резервная копия</b> содержит все записи, настройки и данные ЗП; её можно импортировать обратно.</div>
+      <div class="modal-hint">Таблицы выгружаются за выбранный период и открываются в меню «Поделиться»: отправьте файл в мессенджер или на почту, сохраните на устройство. <b>Резервная копия</b> содержит все записи, настройки, сохранённые места и данные ЗП; её можно импортировать обратно.</div>
       <button id="export-cancel" class="modal-btn-cancel" style="width:100%;">Закрыть</button>
     </div>
   </div>
@@ -368,7 +393,7 @@
 
         <section class="set-sec" id="set-sec-data">
           <div class="set-sec-head"><span class="set-ico">🗂</span><div><div class="set-sec-title">Данные и порядок</div><div class="set-sec-sub">Резервные копии и сброс</div></div></div>
-          <div class="set-help">Все записи хранятся только на этом устройстве. Делайте резервную копию: «Экспорт» → «Резервная копия (JSON)».</div>
+          <div class="set-help">Все записи и точки хранятся только на этом устройстве. Делайте резервную копию: «Экспорт» → «Резервная копия (JSON)».</div>
           <div class="set-btn-grid">
             <button type="button" class="set-btn" id="set-open-export">📤 Экспорт</button>
             <button type="button" class="set-btn" id="set-open-import">📥 Импорт</button>
@@ -376,7 +401,7 @@
           <div class="set-help">Блоки на экранах можно переставлять: удерживайте блок около полсекунды и перетащите.</div>
           <button type="button" class="set-btn" id="reset-order">↺ Сбросить порядок блоков</button>
           <button type="button" class="set-btn danger" id="set-reset-all">⚠️ Сбросить все настройки</button>
-          <div class="set-help" style="text-align:center">Записи и данные ЗП при сбросе настроек не удаляются.</div>
+          <div class="set-help" style="text-align:center">Записи, места и данные ЗП при сбросе настроек не удаляются.</div>
         </section>
 
       </div>
@@ -390,9 +415,9 @@
 
   <!-- Edit modal -->
   <div class="modal-overlay" id="edit-modal" hidden>
-    <div class="modal-card edit-card">
+    <div class="modal-card edit-card" role="dialog" aria-modal="true" aria-labelledby="edit-title">
       <div class="modal-head">
-        <h3>Редактировать запись</h3>
+        <h3 id="edit-title">Редактировать запись</h3>
         <button class="modal-close" id="edit-close" aria-label="Закрыть">×</button>
       </div>
       <div class="row2">

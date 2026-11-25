@@ -1,6 +1,6 @@
 /* =====================================================================
    Учёт времени — стили
-   Тема: тёмная по умолчанию, светлая (вручную или по системе)
+   Тема: тёмная по умолчанию, светлая (вручную или по системе), Космос
    ===================================================================== */
 
 :root {
@@ -20,8 +20,8 @@
     --orb2: rgba(47, 163, 106, .24);
     --orb3: rgba(224, 165, 38, .11);
     --shadow: 0 8px 32px rgba(0, 0, 0, .22);
-    --glass: color-mix(in srgb, var(--card) 62%, transparent);
-    --glass-line: color-mix(in srgb, var(--line) 60%, rgba(255, 255, 255, .1));
+    --glass: color-mix(in srgb, var(--card) 78%, transparent);
+    --glass-line: color-mix(in srgb, var(--line) 65%, rgba(255, 255, 255, .1));
 }
 
 :root[data-theme="light"] {
@@ -41,7 +41,7 @@
     --orb2: rgba(47, 163, 106, .20);
     --orb3: rgba(224, 165, 38, .20);
     --shadow: 0 8px 28px rgba(30, 70, 45, .13);
-    --glass: color-mix(in srgb, var(--card) 72%, transparent);
+    --glass: color-mix(in srgb, var(--card) 86%, transparent);
     --glass-line: color-mix(in srgb, var(--line) 80%, rgba(255, 255, 255, .6));
 }
 
@@ -61,13 +61,13 @@
         --orb2: rgba(47, 163, 106, .20);
         --orb3: rgba(224, 165, 38, .20);
         --shadow: 0 8px 28px rgba(30, 70, 45, .13);
-        --glass: color-mix(in srgb, var(--card) 72%, transparent);
+        --glass: color-mix(in srgb, var(--card) 86%, transparent);
         --glass-line: color-mix(in srgb, var(--line) 80%, rgba(255, 255, 255, .6));
     }
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { height: 100%; margin: 0; overflow: hidden; }
+html, body { height: 100%; height: 100dvh; margin: 0; overflow: hidden; }
 
 body {
     background: var(--bg-grad);
@@ -102,9 +102,18 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 
 #app {
-    position: fixed; inset: 0; max-width: 560px; margin: 0 auto; z-index: 1;
-    display: flex; flex-direction: column; overflow: hidden;
-    background: transparent; padding-top: env(safe-area-inset-top, 0px);
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: 560px;
+    height: 100dvh;
+    margin: 0 auto;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: transparent;
+    padding-top: env(safe-area-inset-top, 0px);
 }
 
 /* ---------- Шапка ---------- */
@@ -142,7 +151,13 @@ header h1::before {
 .icon-btn:active { transform: scale(.92); }
 #btn-settings:hover { transform: rotate(40deg); }
 
-.screen { flex: 1; overflow-y: auto; padding: 12px 20px; -webkit-overflow-scrolling: touch; }
+.screen {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 12px 20px calc(92px + env(safe-area-inset-bottom, 0px));
+    -webkit-overflow-scrolling: touch;
+}
 .screen[hidden], section[hidden] { display: none !important; }
 .screen:not([hidden]) { animation: screenIn .38s cubic-bezier(.16, 1, .3, 1); }
 @keyframes screenIn {
@@ -253,7 +268,6 @@ header h1::before {
 #dot { fill: #fff; opacity: 0; transition: opacity .3s; filter: drop-shadow(0 0 5px var(--neon)); }
 .running #dot { opacity: 1; }
 
-/* пульсации вокруг кнопки, пока идёт смена */
 .ringwrap::before, .ringwrap::after {
     content: ""; position: absolute; width: 60%; aspect-ratio: 1; border-radius: 50%;
     border: 2px solid rgba(255, 77, 77, .55); opacity: 0; pointer-events: none;
@@ -333,8 +347,7 @@ body.btn-electric .ringwrap .sw { stroke: var(--neon); filter: drop-shadow(0 0 6
 .start {
     display: flex; align-items: center; justify-content: center; gap: 8px;
     color: var(--mute); font-size: 14px; font-weight: 600;
-    background: color-mix(in srgb, var(--card) 55%, transparent);
-    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    background: color-mix(in srgb, var(--card) 75%, transparent);
     border: 1px solid color-mix(in srgb, var(--go2) 30%, rgba(255, 255, 255, .1));
     border-radius: 20px; padding: 7px 16px; box-shadow: var(--shadow);
     transition: border-color .3s, box-shadow .3s, transform .2s;
@@ -360,10 +373,77 @@ body.btn-electric .ringwrap .sw { stroke: var(--neon); filter: drop-shadow(0 0 6
 #clr:hover { background: var(--stop); color: #fff; }
 #clr:active { transform: scale(.85); }
 
-/* ---------- Карточки (стекло) ---------- */
+/* ---------- Вкладка «Места и навигация» (Waze / Maps) ---------- */
+.places-card { width: 100%; padding: 12px 14px; text-align: left; }
+
+.places-add-row { display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px; }
+
+.mini-btn {
+    border: 1px solid color-mix(in srgb, var(--go2) 45%, transparent);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--go2) 26%, transparent), color-mix(in srgb, var(--go) 18%, transparent));
+    color: var(--ink); font-size: 12.5px; font-weight: 700;
+    border-radius: 11px; padding: 7px 12px; cursor: pointer;
+    transition: transform .12s, background .2s;
+}
+.mini-btn:active { transform: scale(.95); }
+.mini-btn:disabled { opacity: .55; cursor: wait; }
+
+.places-toolbar { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 12px; }
+.places-search, .places-nav-select {
+    background: color-mix(in srgb, var(--bg) 70%, transparent);
+    border: 1px solid var(--line); border-radius: 11px;
+    color: var(--ink); font-size: 13.5px; font-weight: 600; padding: 9px 11px;
+    min-width: 0; color-scheme: dark light;
+}
+.places-search:focus, .places-nav-select:focus {
+    border-color: var(--go2);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--go2) 22%, transparent);
+    outline: none;
+}
+.places-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: clamp(220px, 46vh, 420px);
+    padding-bottom: 8px;
+    overflow-y: auto;
+}
+
+.place-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 12px; border-radius: 13px;
+    background: color-mix(in srgb, var(--card) 65%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+.place-item.editing { gap: 6px; }
+.place-rename-input {
+    flex: 1; min-width: 0; font-size: 13.5px; font-weight: 700; color: var(--ink);
+    background: var(--bg); border: 1px solid var(--go2); border-radius: 9px; padding: 7px 9px;
+}
+.place-main { flex: 1; min-width: 0; text-decoration: none; color: var(--ink); }
+.place-main:hover .place-title { color: var(--neon); }
+.place-title { font-size: 13.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.place-meta { font-size: 11px; color: var(--mute); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.place-btns { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.place-alt {
+    text-decoration: none; font-size: 11.5px; font-weight: 800;
+    color: var(--neon); border: 1px solid color-mix(in srgb, var(--neon) 40%, transparent);
+    border-radius: 9px; padding: 5px 9px;
+}
+.place-edit, .place-del, .place-save-btn {
+    border: 0; background: none; color: var(--mute); font-size: 16px;
+    min-width: 30px; min-height: 30px; cursor: pointer; padding: 4px 6px; border-radius: 8px;
+}
+.place-edit:hover { color: var(--go2); background: color-mix(in srgb, var(--go2) 12%, transparent); }
+.place-save-btn { color: var(--go2); font-weight: 800; }
+.place-del:hover { color: var(--stop); background: color-mix(in srgb, var(--stop) 12%, transparent); }
+.places-empty { text-align: center; font-size: 13px; color: var(--mute); padding: 24px 10px; line-height: 1.5; }
+
+/* ---------- Карточки ---------- */
 .sum, .month-sum, .wrap, .act-card, .form, .chart-card, .stat-tile, .day-progress {
     background: var(--glass);
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     border: 1px solid var(--glass-line);
     border-radius: 16px; box-shadow: var(--shadow);
 }
@@ -451,14 +531,15 @@ tfoot td {
     font-weight: 800; background: color-mix(in srgb, var(--go) 20%, var(--card));
     border-top: 2px solid var(--go); border-bottom: 0; position: sticky; bottom: 0;
 }
-.row-btns { display: flex; gap: 2px; }
+.row-btns { display: flex; gap: 4px; }
 .row-btns button {
     border: 0; background: none; color: var(--mute);
-    font-size: 16px; padding: 2px 4px; cursor: pointer; transition: transform .12s, color .15s;
+    font-size: 16px; min-width: 30px; min-height: 30px; padding: 4px 6px; border-radius: 8px;
+    cursor: pointer; transition: transform .12s, color .15s, background .15s;
 }
-.row-btns button:active { transform: scale(.8); }
-.row-btns button.del:hover { color: var(--stop); }
-.row-btns button.edit:hover { color: var(--go2); }
+.row-btns button:active { transform: scale(.85); }
+.row-btns button.del:hover { color: var(--stop); background: color-mix(in srgb, var(--stop) 12%, transparent); }
+.row-btns button.edit:hover { color: var(--go2); background: color-mix(in srgb, var(--go2) 12%, transparent); }
 .empty-ico { font-size: 34px; margin-bottom: 6px; animation: bob 3s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(-5px); } }
 
@@ -468,7 +549,7 @@ tfoot td {
     position: relative; overflow: hidden;
     display: inline-flex; align-items: center; justify-content: center; gap: 7px;
     padding: 12px 14px; border: 1px solid var(--glass-line); border-radius: 14px;
-    background: var(--glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    background: var(--glass);
     color: var(--ink); font-weight: 700; font-size: 14px; cursor: pointer;
     transition: transform .15s, background .15s; box-shadow: 0 4px 12px rgba(0, 0, 0, .08);
 }
@@ -626,7 +707,6 @@ tfoot td {
 .donut-stat-item .d-val { font-size: 14px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
 .donut-stat-item .d-pct { font-size: 10.5px; color: var(--mute); }
 
-/* динамика месяца */
 .trend-svg { width: 100%; height: auto; display: block; overflow: visible; }
 .tr-grid { stroke: var(--line); stroke-width: 1; opacity: .7; }
 .tr-pace { stroke: var(--mute); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: .7; fill: none; }
@@ -674,7 +754,7 @@ tfoot td {
 @keyframes fadeIn { from { opacity: 0; } }
 .modal-overlay[hidden] { display: none !important; }
 .modal-card {
-    background: color-mix(in srgb, var(--card) 90%, transparent);
+    background: color-mix(in srgb, var(--card) 92%, transparent);
     backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
     border: 1px solid var(--glass-line);
     border-radius: 20px; max-width: 460px; width: 100%; padding: 20px;
@@ -714,16 +794,27 @@ tfoot td {
 }
 .radio-row input { accent-color: var(--go); width: 18px; height: 18px; }
 
-/* ---------- Навигация ---------- */
+/* ---------- Навигация (6 вкладок) ---------- */
 nav {
-    position: relative; flex-shrink: 0; margin: 6px 12px calc(8px + env(safe-area-inset-bottom, 0px));
-    border: 1px solid var(--glass-line); border-radius: 20px; overflow: hidden;
-    display: flex; background: color-mix(in srgb, var(--card) 75%, transparent);
-    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, .28); z-index: 10;
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    width: calc(min(100%, 560px) - 20px);
+    margin: 0;
+    flex-shrink: 0;
+    border: 1px solid var(--glass-line);
+    border-radius: 20px;
+    overflow: hidden;
+    display: flex;
+    background: color-mix(in srgb, var(--card) 88%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+    z-index: 20;
 }
 .nav-pill {
-    position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 15px;
+    position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 14px;
     background: color-mix(in srgb, var(--go) 20%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--go2) 35%, transparent);
     transition: transform .45s cubic-bezier(.34, 1.3, .64, 1), width .3s, height .3s; pointer-events: none;
@@ -731,12 +822,13 @@ nav {
 nav button {
     position: relative; overflow: hidden; z-index: 1;
     flex: 1; border: 0; background: none; color: var(--mute);
-    font-weight: 700; padding: 9px 0 7px; margin: 4px; border-radius: 15px; font-size: 11px;
+    font-weight: 700; padding: 8px 0 6px; margin: 3px 1px; border-radius: 14px;
+    font-size: 9.8px; letter-spacing: -.01em; min-width: 0; white-space: nowrap;
     display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer;
     transition: transform .2s cubic-bezier(.34, 1.56, .64, 1), color .25s;
 }
 nav button:active { transform: scale(.9); }
-nav button .i { font-size: 18px; line-height: 1; }
+nav button .i { font-size: 17px; line-height: 1; }
 nav button.on { color: var(--go2); }
 :root[data-theme="light"] nav button.on { color: var(--go); }
 nav button.on .i { animation: bounceIcon .5s cubic-bezier(.34, 1.56, .64, 1); }
@@ -766,8 +858,6 @@ nav button.on .i { animation: bounceIcon .5s cubic-bezier(.34, 1.56, .64, 1); }
 /* =====================================================================
    НОВЫЙ РЕЖИМ: дополнительные эффекты и визуализации
    ===================================================================== */
-
-/* маркер 100% и «искры», облетающие кольцо */
 .rmark { stroke: var(--ink); stroke-opacity: .6; stroke-width: 1.8; stroke-linecap: round; }
 .spark {
     fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; opacity: 0;
@@ -779,11 +869,9 @@ nav button.on .i { animation: bounceIcon .5s cubic-bezier(.34, 1.56, .64, 1); }
 .running .spark.s3 { animation-duration: 16s; }
 .ringwrap { transition: transform .3s ease-out; will-change: transform; }
 
-/* «тик» цифр таймера каждую секунду */
 .timer-display.tick { animation: tickPop .35s ease-out; }
 @keyframes tickPop { 40% { transform: scale(1.035); } }
 
-/* свет под курсором / пальцем на карточках */
 :is(.stat-tile, .act-card, .chart-card, .day-progress, .week-card) { position: relative; }
 :is(.stat-tile, .act-card, .chart-card, .day-progress, .week-card)::before {
     content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
@@ -794,7 +882,6 @@ nav button.on .i { animation: bounceIcon .5s cubic-bezier(.34, 1.56, .64, 1); }
 :is(.stat-tile, .act-card, .chart-card, .day-progress, .week-card):hover::before,
 :is(.stat-tile, .act-card, .chart-card, .day-progress, .week-card).lit::before { opacity: 1; }
 
-/* лента «Сегодня по часам» */
 .dp-timeline { margin-top: 11px; }
 .tl-title { font-size: 10.5px; font-weight: 700; color: var(--mute); margin-bottom: 5px; }
 .tl-track { position: relative; height: 12px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--line) 85%, transparent); }
@@ -812,7 +899,6 @@ nav button.on .i { animation: bounceIcon .5s cubic-bezier(.34, 1.56, .64, 1); }
 .tl-now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); box-shadow: 0 0 6px var(--neon); animation: liveGlow 1.6s ease-in-out infinite; }
 .tl-labels { display: flex; justify-content: space-between; font-size: 9.5px; color: var(--mute); margin-top: 4px; font-variant-numeric: tabular-nums; }
 
-/* последние 7 дней */
 .week-strip { width: 100%; max-width: 340px; padding: 12px 14px 10px; text-align: left; }
 .week-strip:empty { display: none; }
 .ws-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 96px; margin-top: 4px; }
@@ -835,7 +921,6 @@ nav button.on .i { animation: bounceIcon .5s cubic-bezier(.34, 1.56, .64, 1); }
 .ws-day { font-size: 10px; font-weight: 700; color: var(--mute); }
 .ws-col.today .ws-day { color: var(--neon); }
 
-/* плитки: кольцо процента и пламя серии */
 .stat-tile.wide { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .st-main { flex: 1; min-width: 0; }
 .st-ring { position: relative; width: 70px; height: 70px; flex-shrink: 0; }
@@ -849,7 +934,6 @@ nav button.on .i { animation: bounceIcon .5s cubic-bezier(.34, 1.56, .64, 1); }
 .flame { font-size: 34px; display: inline-block; transform-origin: 50% 90%; animation: flame 1.4s ease-in-out infinite; filter: drop-shadow(0 0 8px rgba(255, 140, 50, .5)); }
 @keyframes flame { 0%, 100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.18) rotate(4deg); } }
 
-/* аналитика в «Активности» */
 .insight-card { margin-top: 12px; margin-bottom: 0; padding: 14px; }
 .wd-row { display: grid; grid-template-columns: 26px 1fr 46px; gap: 8px; align-items: center; margin-top: 8px; font-size: 11.5px; }
 .wd-name { font-weight: 700; color: var(--mute); }
@@ -869,7 +953,7 @@ nav button.on .i { animation: bounceIcon .5s cubic-bezier(.34, 1.56, .64, 1); }
 .sh-xs span { flex: 1; min-width: 0; text-align: center; font-size: 9.5px; color: var(--mute); font-variant-numeric: tabular-nums; }
 
 /* =====================================================================
-   СТАРЫЙ РЕЖИМ: простой интерфейс без эффектов и доп. графиков
+   СТАРЫЙ РЕЖИМ
    ===================================================================== */
 body.mode-classic { background: var(--bg); }
 body.mode-classic .bg-orbs,
@@ -929,11 +1013,9 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .drag-item, .drag-item * { animation-play-state: running; }
 
 .modal-card > * { flex-shrink: 0; }
-
-/* в приложении Android печать из WebView недоступна — печатают из PDF */
 body.is-native #export-print-btn { display: none; }
 
-/* поле нормы: часы:минуты */
+/* ---------- поле нормы: часы:минуты ---------- */
 .time-field { display: flex; gap: 6px; align-items: stretch; }
 .time-field input { flex: 1; min-width: 0; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: .04em; font-size: 16px !important; font-weight: 800 !important; }
 .colon-btn {
@@ -945,9 +1027,6 @@ body.is-native #export-print-btn { display: none; }
 .colon-btn:active { transform: scale(.9); background: color-mix(in srgb, var(--go) 30%, var(--bg)); }
 .modal-field input.bad { border-color: var(--stop) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--stop) 22%, transparent); animation: shake .35s; }
 @keyframes shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
-
-/* ---------- пять пунктов нижнего меню ---------- */
-nav button { margin: 4px 2px; font-size: 10.5px; min-width: 0; }
 
 /* ---------- калькулятор ЗП ---------- */
 .sal-title { font-weight: 800; font-size: 14px; }
@@ -1012,10 +1091,8 @@ nav button { margin: 4px 2px; font-size: 10.5px; min-width: 0; }
 .sal-leg span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; background: var(--c); }
 .sal-leg b { color: var(--ink); font-variant-numeric: tabular-nums; }
 
-/* ---------- модуль ЗП можно отключить ---------- */
 body.no-salary #n-s, body.no-salary #s-screen { display: none !important; }
 
-/* ---------- сетка форматов экспорта ---------- */
 .export-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .export-grid .export-opt-btn { padding: 11px 10px; font-size: 13.5px; font-weight: 700; gap: 8px; }
 .export-wide { grid-column: span 2; }
@@ -1028,7 +1105,6 @@ body.no-salary #n-s, body.no-salary #s-screen { display: none !important; }
 .set-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 6px; flex: none; }
 .set-head h3 { margin: 0; font-size: 19px; font-weight: 800; }
 
-/* быстрые переходы по разделам */
 .set-nav { display: flex; gap: 6px; overflow-x: auto; padding: 8px 18px 10px; flex: none; scrollbar-width: none; -webkit-overflow-scrolling: touch;
     border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
 .set-nav::-webkit-scrollbar { display: none; }
@@ -1064,12 +1140,11 @@ body.no-salary #n-s, body.no-salary #s-screen { display: none !important; }
 .set-help:empty { display: none; }
 .set-field > .set-help { margin-top: -1px; }
 
-/* сегменты вместо выпадающих списков */
 select[data-seg] { display: none; }
 .seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: color-mix(in srgb, var(--line) 55%, transparent); }
 .seg.grid { display: grid; grid-template-columns: 1fr 1fr; }
 .seg-btn {
-    flex: 1; min-width: 0; border: 0; border-radius: 11px; padding: 9px 6px; font-size: 13px; font-weight: 700; cursor: pointer;
+    flex: 1; min-width: 0; border: 0; border-radius: 11px; padding: 9px 3px; font-size: 12.5px; font-weight: 700; cursor: pointer;
     background: transparent; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     transition: background .22s, color .22s, box-shadow .22s, transform .12s;
 }
@@ -1079,7 +1154,6 @@ select[data-seg] { display: none; }
     box-shadow: 0 3px 12px color-mix(in srgb, var(--go) 45%, transparent);
 }
 
-/* переключатели */
 .set-row {
     display: flex; align-items: center; justify-content: space-between; gap: 14px; cursor: pointer;
     padding: 11px 12px; border-radius: 14px; background: color-mix(in srgb, var(--card) 60%, transparent); border: 1px solid var(--line);
@@ -1098,7 +1172,6 @@ select[data-seg] { display: none; }
 .switch input:checked + i::after { transform: translateX(19px); }
 .switch input:focus-visible + i { outline: 2px solid var(--neon); outline-offset: 2px; }
 
-/* кнопки раздела «Данные» */
 .set-btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .set-btn {
     border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; font-size: 13.5px; font-weight: 700; cursor: pointer; width: 100%;
@@ -1109,7 +1182,6 @@ select[data-seg] { display: none; }
 .set-btn.danger { color: var(--stop); border-color: color-mix(in srgb, var(--stop) 40%, transparent); background: color-mix(in srgb, var(--stop) 8%, transparent); }
 .set-btn.danger:hover { background: color-mix(in srgb, var(--stop) 16%, transparent); border-color: var(--stop); }
 
-/* нижняя панель всегда на виду */
 .set-foot {
     display: flex; gap: 10px; flex: none; padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px));
     border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
@@ -1117,7 +1189,6 @@ select[data-seg] { display: none; }
 }
 @media (max-height: 640px) { .set-sec { padding: 12px; gap: 12px; } .set-ico { width: 32px; height: 32px; } }
 
-/* поля ввода внутри карточек настроек */
 .set-sec .row2 { gap: 10px; }
 .set-sec .row2 > .set-field { min-width: 0; }
 .set-field .time-field { min-width: 0; }
@@ -1128,7 +1199,6 @@ select[data-seg] { display: none; }
 }
 .set-field input[type="text"]:focus { border-color: var(--go2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--go2) 22%, transparent); outline: none; }
 .set-field input.bad { border-color: var(--stop) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--stop) 22%, transparent); animation: shake .35s; }
-.seg-btn { padding: 9px 3px; font-size: 12.5px; }
 
 /* =====================================================================
    КОСМОС — тема, фон, часы, таймер, виды активности
@@ -1143,11 +1213,15 @@ select[data-seg] { display: none; }
             linear-gradient(180deg, #05060f 0%, #070a1f 55%, #04050d 100%);
     --orb1: rgba(120, 70, 255, .26); --orb2: rgba(20, 190, 255, .18); --orb3: rgba(255, 70, 160, .14);
     --shadow: 0 8px 32px rgba(0, 0, 0, .5);
-    --glass: color-mix(in srgb, #0d1236 64%, transparent);
+    --glass: color-mix(in srgb, #0d1236 74%, transparent);
     --glass-line: color-mix(in srgb, #6b7bff 30%, rgba(255, 255, 255, .06));
 }
 
-/* слои фона */
+:root[data-theme="space"] input,
+:root[data-theme="space"] select {
+    color-scheme: dark;
+}
+
 #space-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; display: none; }
 html[data-theme="space"] body:not(.mode-classic).sp-stars #space-canvas { display: block; }
 html[data-theme="space"] .parts { display: none; }
@@ -1175,11 +1249,9 @@ html[data-theme="space"] body:not(.mode-classic).sp-planet .space-deco { display
 @keyframes planetFloat { 0%, 100% { transform: translate(0, 0) rotate(0deg); } 50% { transform: translate(-3vmin, -2vmin) rotate(4deg); } }
 @keyframes moonDrift { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(5vw, 3vh); } }
 
-/* общий вид */
 html[data-theme="space"] header h1::before { content: "🚀"; font-size: 15px; background: linear-gradient(135deg, var(--go2), var(--go)); }
 html[data-theme="space"] .real-clock-badge.style-electric { background: color-mix(in srgb, #0c1030 80%, transparent); }
 
-/* таймер: кольцо-орбита */
 html[data-theme="space"] .arc-g { stroke: url(#gSpA); }
 html[data-theme="space"] .arc-y { stroke: url(#gSpB); }
 html[data-theme="space"] .arc-r { stroke: url(#gSpC); }
@@ -1193,7 +1265,6 @@ html[data-theme="space"] .timer-display {
 }
 html[data-theme="space"] .timer-display.hidden-timer { filter: blur(8px); }
 
-/* кнопка-планета */
 body.btn-cosmic #toggle {
     border: 0; color: #fff; letter-spacing: .1em; text-transform: uppercase; text-shadow: 0 2px 10px rgba(0, 0, 0, .45);
     background:
@@ -1215,7 +1286,6 @@ html[data-theme="space"] body.btn-electric #toggle {
 html[data-theme="space"] body.btn-electric #toggle.run { border-color: #ff4f8b; background: linear-gradient(135deg, #ff7aa6, #d6246b); color: #fff; box-shadow: 0 0 25px rgba(255, 79, 139, .6); }
 .ringwrap::before, .ringwrap::after { border-color: color-mix(in srgb, var(--stop) 60%, transparent); }
 
-/* часы «Космос»: бортовое время со спутником */
 .real-clock-badge.style-cosmic {
     background: linear-gradient(135deg, rgba(109, 75, 255, .3), rgba(39, 211, 255, .16));
     border: 1px solid color-mix(in srgb, var(--neon) 42%, transparent);
@@ -1235,7 +1305,6 @@ html[data-theme="space"] body.btn-electric #toggle.run { border-color: #ff4f8b; 
 }
 @keyframes orbitSpin { to { transform: rotate(360deg); } }
 
-/* настройки: нечётная последняя плитка на всю ширину, подгруппа эффектов */
 .seg.grid .seg-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .set-sub { display: grid; gap: 12px; }
 .set-sub[hidden] { display: none; }
@@ -1270,19 +1339,18 @@ html[data-theme="space"] body.btn-electric #toggle.run { border-color: #ff4f8b; 
 .sp-readout { text-align: center; font-size: 12.5px; color: var(--mute); min-height: 1.5em; margin-top: 8px; font-variant-numeric: tabular-nums; }
 .sp-readout b { color: var(--ink); }
 
-/* ---------- узкие экраны (≤400px): шапка и нижнее меню без обрезки ---------- */
+/* ---------- узкие экраны (≤400px) ---------- */
 @media (max-width: 400px) {
     header { padding: 12px 14px 6px; gap: 6px; }
     header h1 { font-size: 17px; }
     header h1::before { width: 26px; height: 26px; margin-right: 7px; font-size: 14px; }
     .header-right { min-width: 0; }
     #sync { max-width: 27vw; font-size: 11px; padding: 4px 8px; }
-    nav { margin-left: 8px; margin-right: 8px; }
-    nav button { font-size: 9.5px; letter-spacing: -.02em; margin: 4px 1px; }
-    nav button .i { font-size: 17px; }
+    nav { margin-left: 6px; margin-right: 6px; }
+    nav button { font-size: 8.6px; letter-spacing: -.03em; margin: 3px 0.5px; }
+    nav button .i { font-size: 16px; }
 }
 
-/* «Спокойный полёт»: пока идёт смена, свечение вокруг планеты медленно «дышит» */
 @keyframes spBreath {
     0%, 100% { filter: drop-shadow(0 0 10px rgba(125, 249, 255, .10)); }
     50% { filter: drop-shadow(0 0 26px rgba(150, 130, 255, .28)); }
