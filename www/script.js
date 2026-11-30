@@ -302,6 +302,38 @@ function openExternalNav(url) {
     }
     window.open(url, "_blank", "noopener,noreferrer");
 }
+async function sharePlace(place) {
+    if (!place) return;
+    const navUrl = getNavUrl(place);
+    const text = `${place.title}\n${place.lat}, ${place.lon}\n${navUrl}`;
+    const cap = window.Capacitor;
+    const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
+    const P = (cap && cap.Plugins) || {};
+    if (native && P.Share && P.Share.share) {
+        try {
+            await P.Share.share({ title: place.title, text, url: navUrl, dialogTitle: "Поделиться местом" });
+            return;
+        } catch (e) {
+            if (/cancel/i.test(String((e && e.message) || e))) return;
+        }
+    }
+    try {
+        if (navigator.share) {
+            await navigator.share({ title: place.title, text, url: navUrl });
+            return;
+        }
+    } catch (e) {
+        if (e && e.name === "AbortError") return;
+    }
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            toast("Ссылка и координаты скопированы");
+            return;
+        }
+    } catch (e) {}
+    toast("Не удалось открыть меню отправки");
+}
 async function reverseGeocode(lat, lon) {
     try {
         const ctrl = new AbortController();
@@ -413,6 +445,7 @@ function renderPlaces() {
             <div class="place-btns">
               <a class="place-alt" href="${altHref}" data-nav-url="${altHref}" target="_blank" rel="noopener noreferrer" title="Открыть в ${altLabel}">${altLabel}</a>
               <button type="button" class="place-edit" data-edit-place="${p.id}" title="Переименовать" aria-label="Переименовать">✎</button>
+              <button type="button" class="place-share" data-share-place="${p.id}" title="Поделиться" aria-label="Поделиться">📤</button>
               <button type="button" class="place-del" data-del="${p.id}" title="Удалить точку" aria-label="Удалить точку">×</button>
             </div>
           </div>`;
@@ -466,6 +499,13 @@ function setupPlaces() {
             if (editBtn) {
                 editingPlaceId = Number(editBtn.dataset.editPlace);
                 renderPlaces();
+                return;
+            }
+            const shareBtn = e.target.closest("[data-share-place]");
+            if (shareBtn) {
+                const id = Number(shareBtn.dataset.sharePlace);
+                const target = places.find(p => p.id === id);
+                if (target) sharePlace(target);
                 return;
             }
             const saveBtn = e.target.closest("[data-save-place]");
@@ -1146,7 +1186,7 @@ function renderTrend(box) {
       <svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="График накопления часов за месяц">
         <defs>
           <linearGradient id="trGrad" x1="0" x2="1"><stop offset="0" style="stop-color:var(--go2)"/><stop offset="1" style="stop-color:var(--neon)"/></linearGradient>
-          <linearGradient id="trFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--neon)" stop-opacity=".30"/><stop offset="1" style="stop-color="#00ffcc" stop-opacity="0"/></linearGradient>
+          <linearGradient id="trFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--neon)" stop-opacity=".30"/><stop offset="1" style="stop-color:#00ffcc;stop-opacity="0"/></linearGradient>
         </defs>
         ${grid}${xl}
         <line class="tr-pace" x1="${X(0)}" y1="${Y(0)}" x2="${X(lastDay)}" y2="${Y(normH)}"/>

@@ -376,9 +376,11 @@ body.btn-electric .ringwrap .sw { stroke: var(--neon); filter: drop-shadow(0 0 6
 /* ---------- Вкладка «Места и навигация» (Waze / Maps) ---------- */
 .places-card { width: 100%; padding: 12px 14px; text-align: left; }
 
-.places-add-row { display: grid;
+.places-add-row {
+    display: grid;
     grid-template-columns: 1fr auto;
-    gap: 8px; }
+    gap: 8px;
+}
 
 .mini-btn {
     border: 1px solid color-mix(in srgb, var(--go2) 45%, transparent);
@@ -426,17 +428,17 @@ body.btn-electric .ringwrap .sw { stroke: var(--neon); filter: drop-shadow(0 0 6
 .place-main:hover .place-title { color: var(--neon); }
 .place-title { font-size: 13.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .place-meta { font-size: 11px; color: var(--mute); font-variant-numeric: tabular-nums; margin-top: 2px; }
-.place-btns { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.place-btns { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
 .place-alt {
     text-decoration: none; font-size: 11.5px; font-weight: 800;
     color: var(--neon); border: 1px solid color-mix(in srgb, var(--neon) 40%, transparent);
-    border-radius: 9px; padding: 5px 9px;
+    border-radius: 9px; padding: 5px 8px;
 }
-.place-edit, .place-del, .place-save-btn {
-    border: 0; background: none; color: var(--mute); font-size: 16px;
-    min-width: 30px; min-height: 30px; cursor: pointer; padding: 4px 6px; border-radius: 8px;
+.place-edit, .place-share, .place-del, .place-save-btn {
+    border: 0; background: none; color: var(--mute); font-size: 15px;
+    min-width: 28px; min-height: 28px; cursor: pointer; padding: 4px 5px; border-radius: 8px;
 }
-.place-edit:hover { color: var(--go2); background: color-mix(in srgb, var(--go2) 12%, transparent); }
+.place-edit:hover, .place-share:hover { color: var(--go2); background: color-mix(in srgb, var(--go2) 12%, transparent); }
 .place-save-btn { color: var(--go2); font-weight: 800; }
 .place-del:hover { color: var(--stop); background: color-mix(in srgb, var(--stop) 12%, transparent); }
 .places-empty { text-align: center; font-size: 13px; color: var(--mute); padding: 24px 10px; line-height: 1.5; }
