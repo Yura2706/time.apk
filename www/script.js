@@ -170,6 +170,7 @@ function applyUIStyles() {
     spaceFxSync();
 }
 
+
 /* ============================ КОСМОС: звёздное небо ============================ */
 const SPACE = { raf: 0, stars: [], meteors: [], w: 0, h: 0, flow: 0, last: 0, drawn: 0, nextMeteor: 0 };
 const STAR_COLORS = ["#ffffff", "#bfe9ff", "#d9c9ff", "#ffe3b0"];

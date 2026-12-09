@@ -1470,6 +1470,7 @@ html[data-theme="space"] body.btn-electric #toggle.run { border-color: #ff4f8b; 
     header h1::before { width: 26px; height: 26px; margin-right: 7px; font-size: 14px; }
     .header-right { min-width: 0; }
     #sync { max-width: 27vw; font-size: 11px; padding: 4px 8px; }
+    nav { margin-left: 6px; margin-right: 6px; }
     nav button { font-size: 8.6px; letter-spacing: -.03em; margin: 3px 0.5px; }
     nav button .i { font-size: 16px; }
 }
@@ -1516,30 +1517,152 @@ td.wd { color: var(--mute); font-weight: 700; font-size: .92em; }
 .split-info.warn { color: var(--acc); font-weight: 700; }
 
 /* =====================================================================
-   NEON THEME — НЕОНОВАЯ
+   NEON THEME — НЕОНОВАЯ (усиленные краски, переливы и новый стиль часов)
    ===================================================================== */
 
 body.theme-neon {
     color-scheme: dark;
-    --bg: #05020b;
-    --card: rgba(10, 5, 24, .92);
-    --ink: #f8edff;
-    --text: #f8edff;
-    --mute: #a99bbb;
-    --line: rgba(160, 90, 255, .35);
+    --bg: #05020d;
+    --card: rgba(11, 5, 28, .88);
+    --ink: #fdf4ff;
+    --text: #fdf4ff;
+    --mute: #b7a4d6;
+    --line: rgba(175, 95, 255, .38);
     --go: #8b35ff;
     --go2: #00eaff;
     --acc: #ff20c8;
-    --stop: #ff4f8b;
-    --neon: #00eaff;
-    --accent: #ec35ff;
+    --stop: #ff3b7f;
+    --neon: #00f0ff;
+    --accent: #f038ff;
+
+    --orb1: rgba(255, 32, 200, .28);
+    --orb2: rgba(0, 240, 255, .24);
+    --orb3: rgba(139, 53, 255, .28);
 
     background:
-            radial-gradient(ellipse at 15% 20%, #321044 0%, transparent 40%),
-            radial-gradient(ellipse at 85% 70%, #071d45 0%, transparent 45%),
-            #05020b !important;
-
+            radial-gradient(circle at 12% 15%, rgba(255, 32, 200, .34) 0%, transparent 42%),
+            radial-gradient(circle at 88% 22%, rgba(0, 240, 255, .26) 0%, transparent 44%),
+            radial-gradient(circle at 75% 82%, rgba(139, 53, 255, .36) 0%, transparent 48%),
+            radial-gradient(circle at 20% 85%, rgba(57, 255, 136, .16) 0%, transparent 45%),
+            linear-gradient(135deg, #060212 0%, #0d0526 50%, #04091c 100%) !important;
+    background-size: 140% 140% !important;
+    animation: neon-bg-shift 14s ease-in-out infinite alternate;
     color: var(--text);
+}
+
+@keyframes neon-bg-shift {
+    0%   { background-position: 0% 0%; }
+    50%  { background-position: 100% 60%; }
+    100% { background-position: 20% 100%; }
+}
+
+body.theme-neon header h1 {
+    background: linear-gradient(90deg, #ffffff, #00f0ff, #ff4fd8, #ffffff);
+    background-size: 250% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: neon-text-flow 6s linear infinite;
+}
+
+body.theme-neon header h1::before {
+    background: linear-gradient(135deg, #ff20c8, #8b35ff, #00eaff);
+    box-shadow: 0 0 14px rgba(255, 32, 200, .65), 0 0 22px rgba(0, 234, 255, .45);
+}
+
+body.theme-neon #sync,
+body.theme-neon .icon-btn {
+    border: 1px solid rgba(0, 240, 255, .4);
+    background: rgba(14, 7, 36, .78);
+    box-shadow: 0 0 12px rgba(139, 53, 255, .28);
+}
+
+/* Новый стиль верхних часов */
+body.theme-neon .real-clock-badge {
+    position: relative;
+    padding: 7px 18px;
+    border-radius: 99px;
+    border: 1.5px solid transparent !important;
+    background:
+            linear-gradient(135deg, rgba(10, 5, 28, .92), rgba(18, 8, 44, .92)) padding-box,
+            linear-gradient(90deg, #00f0ff, #ff20c8, #ffe600, #39ff88, #00f0ff) border-box !important;
+    background-size: 100% 100%, 300% 100% !important;
+    animation: neon-border 4s linear infinite;
+    box-shadow:
+            0 0 14px rgba(0, 240, 255, .35),
+            0 0 24px rgba(255, 32, 200, .25),
+            inset 0 0 12px rgba(139, 53, 255, .25);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: .12em;
+}
+
+body.theme-neon #real-clock {
+    background: linear-gradient(90deg, #00f0ff, #ffffff, #ff5ce1, #00f0ff);
+    background-size: 240% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: neon-text-flow 4.5s linear infinite;
+}
+
+body.theme-neon .real-clock-badge .live-dot {
+    background: #ff20c8;
+    box-shadow: 0 0 8px #ff20c8, 0 0 16px #00f0ff;
+}
+
+/* Новый стиль таймера (без рамки, яркий неоновый перелив цифр) */
+body.theme-neon .timer-display {
+    border: none !important;
+    background: none !important;
+    box-shadow: none !important;
+    padding: 2px 8px;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    letter-spacing: .04em;
+    color: #ffffff;
+    -webkit-text-fill-color: #ffffff;
+    animation: neon-clock-glow 4s ease-in-out infinite alternate !important;
+}
+
+body.theme-neon .timer-display.hidden-timer {
+    animation: none !important;
+}
+
+body.theme-neon #clock {
+    color: #ffffff;
+    -webkit-text-fill-color: #ffffff;
+    background: none;
+    filter: none;
+}
+
+@keyframes neon-clock-glow {
+    0% {
+        text-shadow:
+                0 0 6px #ffffff,
+                0 0 14px #00f0ff,
+                0 0 28px rgba(0, 240, 255, .75),
+                0 0 44px rgba(139, 53, 255, .45);
+    }
+    50% {
+        text-shadow:
+                0 0 6px #ffffff,
+                0 0 14px #ff20c8,
+                0 0 28px rgba(255, 32, 200, .75),
+                0 0 44px rgba(139, 53, 255, .55);
+    }
+    100% {
+        text-shadow:
+                0 0 6px #ffffff,
+                0 0 14px #39ff88,
+                0 0 28px rgba(0, 240, 255, .75),
+                0 0 44px rgba(255, 32, 200, .45);
+    }
+}
+
+@keyframes neon-text-flow {
+    0%   { background-position: 0% 50%; }
+    100% { background-position: 260% 50%; }
 }
 
 /* Переливающиеся рамки карточек */
@@ -1551,27 +1674,27 @@ body.theme-neon .day-progress,
 body.theme-neon .week-strip,
 body.theme-neon .places-card,
 body.theme-neon .modal-card,
-body.theme-neon .timer-display {
+body.theme-neon .sum,
+body.theme-neon .wrap,
+body.theme-neon .stat-tile,
+body.theme-neon .start {
     position: relative;
     isolation: isolate;
-    border: 1px solid transparent !important;
+    border: 1.5px solid transparent !important;
     background:
-            linear-gradient(145deg, rgba(8, 4, 22, .97), rgba(3, 8, 25, .97)) padding-box,
+            linear-gradient(145deg, rgba(10, 5, 28, .92), rgba(6, 12, 34, .92)) padding-box,
             linear-gradient(
                     120deg,
                     #ff20c8,
                     #8b35ff,
-                    #00eaff,
+                    #00f0ff,
                     #39ff88,
+                    #ffe600,
                     #ff20c8
             ) border-box !important;
-    background-size: 100% 100%, 300% 300% !important;
-    animation: neon-border 8s linear infinite,
-    neon-glow 3s ease-in-out infinite alternate;
-    box-shadow:
-            0 0 8px rgba(255, 20, 210, .3),
-            0 0 18px rgba(0, 220, 255, .18),
-            inset 0 0 15px rgba(130, 50, 255, .08);
+    background-size: 100% 100%, 340% 340% !important;
+    animation: neon-border 7s linear infinite,
+    neon-glow 3.2s ease-in-out infinite alternate;
 }
 
 @keyframes neon-border {
@@ -1583,79 +1706,122 @@ body.theme-neon .timer-display {
 @keyframes neon-glow {
     from {
         box-shadow:
-                0 0 6px rgba(255, 20, 210, .25),
-                0 0 14px rgba(0, 220, 255, .15);
+                0 0 10px rgba(255, 32, 200, .28),
+                0 0 20px rgba(0, 240, 255, .18),
+                inset 0 0 14px rgba(139, 53, 255, .1);
     }
     to {
         box-shadow:
-                0 0 12px rgba(255, 20, 210, .55),
-                0 0 28px rgba(0, 220, 255, .35),
-                0 0 38px rgba(140, 50, 255, .2);
+                0 0 16px rgba(255, 32, 200, .55),
+                0 0 32px rgba(0, 240, 255, .36),
+                0 0 44px rgba(139, 53, 255, .24),
+                inset 0 0 18px rgba(0, 240, 255, .12);
     }
+}
+
+body.theme-neon .dp-g,
+body.theme-neon .mbar i,
+body.theme-neon .week-bar i,
+body.theme-neon .wd-fill,
+body.theme-neon .tl-seg {
+    background: linear-gradient(90deg, #00f0ff, #8b35ff, #ff20c8, #39ff88);
+    background-size: 240% 100%;
+    animation: neon-border 5s linear infinite;
+    box-shadow: 0 0 10px rgba(0, 240, 255, .5);
 }
 
 /* Неоновые кнопки */
 body.theme-neon button {
-    transition: .25s ease;
+    transition: transform .2s ease, box-shadow .25s ease, border-color .25s ease;
 }
 
 body.theme-neon button:hover {
-    border-color: #00eaff !important;
+    border-color: #00f0ff !important;
     box-shadow:
-            0 0 8px #00eaff,
-            0 0 18px rgba(0, 234, 255, .5);
+            0 0 10px #00f0ff,
+            0 0 22px rgba(255, 32, 200, .45);
     transform: translateY(-1px);
 }
 
 body.theme-neon #toggle {
-    border: 1px solid #ff32d2;
-    box-shadow:
-            0 0 10px #ff32d2,
-            0 0 25px rgba(255, 50, 210, .55);
+    border: 2px solid #00f0ff;
+    background: linear-gradient(135deg, #00f0ff 0%, #8b35ff 52%, #ff20c8 100%);
+    background-size: 220% 220%;
+    color: #ffffff;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, .55);
+    animation: neon-border 5s linear infinite, neon-btn-pulse 2.4s ease-in-out infinite alternate;
 }
 
-/* Светящиеся цифры таймера */
-body.theme-neon #clock {
-    color: #fff;
-    -webkit-text-fill-color: #fff;
-    background: none;
-    text-shadow:
-            0 0 5px #fff,
-            0 0 12px #00eaff,
-            0 0 25px #00bfff,
-            0 0 40px #a020ff;
+body.theme-neon #toggle.run {
+    border-color: #ff20c8;
+    background: linear-gradient(135deg, #ff20c8 0%, #ff4f5e 50%, #ffb800 100%);
+    background-size: 220% 220%;
+}
+
+@keyframes neon-btn-pulse {
+    from {
+        box-shadow:
+                0 0 16px rgba(0, 240, 255, .55),
+                0 0 32px rgba(139, 53, 255, .45);
+    }
+    to {
+        box-shadow:
+                0 0 24px rgba(255, 32, 200, .75),
+                0 0 48px rgba(0, 240, 255, .55);
+    }
+}
+
+body.theme-neon .hist-act-btn.primary,
+body.theme-neon #add,
+body.theme-neon .modal-btn-save,
+body.theme-neon .seg-btn.on,
+body.theme-neon .sal-net {
+    background: linear-gradient(120deg, #8b35ff, #ff20c8, #00d4ff);
+    background-size: 220% 220%;
+    animation: neon-border 6s linear infinite;
+    box-shadow: 0 4px 20px rgba(255, 32, 200, .45);
 }
 
 /* Нижнее меню */
 body.theme-neon nav {
-    background: rgba(5, 2, 15, .96);
-    border: 1px solid rgba(170, 70, 255, .5);
+    background: rgba(7, 3, 20, .92);
+    border: 1.5px solid transparent !important;
+    background-image:
+            linear-gradient(135deg, rgba(7, 3, 20, .95), rgba(14, 6, 36, .95)),
+            linear-gradient(90deg, #ff20c8, #8b35ff, #00f0ff, #39ff88, #ff20c8);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+    background-size: 100% 100%, 300% 100%;
+    animation: neon-border 8s linear infinite;
     box-shadow:
-            0 0 12px rgba(190, 40, 255, .35),
-            0 0 25px rgba(0, 220, 255, .15);
+            0 0 16px rgba(190, 40, 255, .4),
+            0 0 30px rgba(0, 220, 255, .22);
+}
+
+body.theme-neon .nav-pill {
+    background: linear-gradient(120deg, rgba(169, 0, 255, .42), rgba(255, 32, 200, .42));
+    box-shadow:
+            0 0 12px rgba(208, 0, 255, .55),
+            inset 0 0 0 1px rgba(0, 240, 255, .55);
 }
 
 body.theme-neon nav button.on {
-    color: white;
-    background: linear-gradient(120deg, #a900ff, #ff20c8);
-    box-shadow:
-            0 0 10px #d000ff,
-            0 0 25px rgba(255, 20, 200, .6);
+    color: #ffffff;
+    text-shadow: 0 0 8px rgba(0, 240, 255, .85);
 }
 
-/* Неоновый акцент выделения */
 body.theme-neon input:focus,
 body.theme-neon select:focus {
     outline: none;
-    border-color: #00eaff !important;
+    border-color: #00f0ff !important;
     box-shadow:
-            0 0 6px #00eaff,
-            0 0 14px rgba(0, 234, 255, .45);
+            0 0 8px #00f0ff,
+            0 0 18px rgba(255, 32, 200, .45);
 }
 
-/* Отключение эффектов в старом режиме */
 body.mode-classic.theme-neon {
     background: var(--bg) !important;
+    animation: none !important;
 }
 body.mode-classic.theme-neon .act-card,
 body.mode-classic.theme-neon .chart-card,
@@ -1665,14 +1831,19 @@ body.mode-classic.theme-neon .day-progress,
 body.mode-classic.theme-neon .week-strip,
 body.mode-classic.theme-neon .places-card,
 body.mode-classic.theme-neon .modal-card,
-body.mode-classic.theme-neon .timer-display {
+body.mode-classic.theme-neon .sum,
+body.mode-classic.theme-neon .wrap,
+body.mode-classic.theme-neon .stat-tile,
+body.mode-classic.theme-neon .start,
+body.mode-classic.theme-neon .real-clock-badge,
+body.mode-classic.theme-neon nav {
     background: var(--card) !important;
     border: 1px solid var(--line) !important;
     box-shadow: none !important;
 }
 
-/* Уважение к настройке уменьшения анимации */
 @media (prefers-reduced-motion: reduce) {
+    body.theme-neon,
     body.theme-neon *,
     body.theme-neon *::before,
     body.theme-neon *::after {
