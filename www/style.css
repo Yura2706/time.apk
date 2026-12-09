@@ -1,6 +1,6 @@
 /* =====================================================================
    Учёт времени — стили
-   Тема: тёмная по умолчанию, светлая (вручную или по системе), Космос
+   Тема: тёмная по умолчанию, светлая (вручную или по системе), Космос, Неоновая
    ===================================================================== */
 
 :root {
@@ -373,7 +373,7 @@ body.btn-electric .ringwrap .sw { stroke: var(--neon); filter: drop-shadow(0 0 6
 #clr:hover { background: var(--stop); color: #fff; }
 #clr:active { transform: scale(.85); }
 
-/* ---------- Вкладка «Места и навигация» (Waze / Maps) ---------- */
+/* ---------- Вкладка «Места и навигация» (Waze / Maps + счётчик) ---------- */
 .places-card { width: 100%; padding: 12px 14px; text-align: left; }
 
 .places-add-row {
@@ -424,15 +424,40 @@ body.btn-electric .ringwrap .sw { stroke: var(--neon); filter: drop-shadow(0 0 6
     flex: 1; min-width: 0; font-size: 13.5px; font-weight: 700; color: var(--ink);
     background: var(--bg); border: 1px solid var(--go2); border-radius: 9px; padding: 7px 9px;
 }
-.place-main { flex: 1; min-width: 0; text-decoration: none; color: var(--ink); }
+.place-main { flex: 1; min-width: 0; cursor: pointer; color: var(--ink); }
 .place-main:hover .place-title { color: var(--neon); }
+.place-title-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .place-title { font-size: 13.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.place-count-badge {
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 1px 7px;
+    border-radius: 99px;
+    color: var(--neon);
+    background: color-mix(in srgb, var(--neon) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--neon) 38%, transparent);
+    font-variant-numeric: tabular-nums;
+}
 .place-meta { font-size: 11px; color: var(--mute); font-variant-numeric: tabular-nums; margin-top: 2px; }
 .place-btns { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
+.place-plus1 {
+    border: 1px solid color-mix(in srgb, var(--go2) 55%, transparent);
+    background: color-mix(in srgb, var(--go2) 20%, transparent);
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 800;
+    border-radius: 9px;
+    padding: 5px 8px;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    transition: transform .12s, background .2s;
+}
+.place-plus1:active { transform: scale(.92); }
 .place-alt {
     text-decoration: none; font-size: 11.5px; font-weight: 800;
     color: var(--neon); border: 1px solid color-mix(in srgb, var(--neon) 40%, transparent);
-    border-radius: 9px; padding: 5px 8px;
+    border-radius: 9px; padding: 5px 7px;
 }
 .place-edit, .place-share, .place-del, .place-save-btn {
     border: 0; background: none; color: var(--mute); font-size: 15px;
@@ -442,6 +467,103 @@ body.btn-electric .ringwrap .sw { stroke: var(--neon); filter: drop-shadow(0 0 6
 .place-save-btn { color: var(--go2); font-weight: 800; }
 .place-del:hover { color: var(--stop); background: color-mix(in srgb, var(--stop) 12%, transparent); }
 .places-empty { text-align: center; font-size: 13px; color: var(--mute); padding: 24px 10px; line-height: 1.5; }
+
+/* ---------- Модалка мини-истории посещений места ---------- */
+.pm-sub {
+    font-size: 12px;
+    color: var(--mute);
+    margin-top: -8px;
+    font-variant-numeric: tabular-nums;
+}
+.pm-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.pm-stat-box {
+    background: color-mix(in srgb, var(--bg) 65%, transparent);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 12px;
+    text-align: center;
+}
+.pm-stat-box b {
+    display: block;
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--neon);
+    font-variant-numeric: tabular-nums;
+}
+.pm-stat-box span {
+    font-size: 11.5px;
+    color: var(--mute);
+    font-weight: 600;
+}
+.pm-add-bar {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+}
+.pm-add-bar input[type="date"] {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    padding: 8px 10px;
+    color-scheme: dark light;
+}
+.pm-plus-btn {
+    padding: 8px 14px;
+    font-size: 13px;
+}
+.pm-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 240px;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+.pm-visit-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--bg) 55%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+}
+.pm-idx {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--mute);
+    min-width: 24px;
+    font-variant-numeric: tabular-nums;
+}
+.pm-date-edit {
+    flex: 1;
+    min-width: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 4px 6px;
+    color-scheme: dark light;
+}
+.pm-date-edit:focus {
+    background: var(--bg);
+    border-color: var(--go2);
+    outline: none;
+}
+.pm-wd {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--mute);
+}
 
 /* ---------- Карточки ---------- */
 .sum, .month-sum, .wrap, .act-card, .form, .chart-card, .stat-tile, .day-progress {
@@ -1348,7 +1470,6 @@ html[data-theme="space"] body.btn-electric #toggle.run { border-color: #ff4f8b; 
     header h1::before { width: 26px; height: 26px; margin-right: 7px; font-size: 14px; }
     .header-right { min-width: 0; }
     #sync { max-width: 27vw; font-size: 11px; padding: 4px 8px; }
-    nav { margin-left: 6px; margin-right: 6px; }
     nav button { font-size: 8.6px; letter-spacing: -.03em; margin: 3px 0.5px; }
     nav button .i { font-size: 16px; }
 }
@@ -1393,3 +1514,170 @@ td.wd { color: var(--mute); font-weight: 700; font-size: .92em; }
 .split-info { font-size: 12px; line-height: 1.4; color: var(--mute); min-height: 1.4em; }
 .split-info.ok { color: var(--go2); font-weight: 700; }
 .split-info.warn { color: var(--acc); font-weight: 700; }
+
+/* =====================================================================
+   NEON THEME — НЕОНОВАЯ
+   ===================================================================== */
+
+body.theme-neon {
+    color-scheme: dark;
+    --bg: #05020b;
+    --card: rgba(10, 5, 24, .92);
+    --ink: #f8edff;
+    --text: #f8edff;
+    --mute: #a99bbb;
+    --line: rgba(160, 90, 255, .35);
+    --go: #8b35ff;
+    --go2: #00eaff;
+    --acc: #ff20c8;
+    --stop: #ff4f8b;
+    --neon: #00eaff;
+    --accent: #ec35ff;
+
+    background:
+            radial-gradient(ellipse at 15% 20%, #321044 0%, transparent 40%),
+            radial-gradient(ellipse at 85% 70%, #071d45 0%, transparent 45%),
+            #05020b !important;
+
+    color: var(--text);
+}
+
+/* Переливающиеся рамки карточек */
+body.theme-neon .act-card,
+body.theme-neon .chart-card,
+body.theme-neon .form,
+body.theme-neon .month-sum,
+body.theme-neon .day-progress,
+body.theme-neon .week-strip,
+body.theme-neon .places-card,
+body.theme-neon .modal-card,
+body.theme-neon .timer-display {
+    position: relative;
+    isolation: isolate;
+    border: 1px solid transparent !important;
+    background:
+            linear-gradient(145deg, rgba(8, 4, 22, .97), rgba(3, 8, 25, .97)) padding-box,
+            linear-gradient(
+                    120deg,
+                    #ff20c8,
+                    #8b35ff,
+                    #00eaff,
+                    #39ff88,
+                    #ff20c8
+            ) border-box !important;
+    background-size: 100% 100%, 300% 300% !important;
+    animation: neon-border 8s linear infinite,
+    neon-glow 3s ease-in-out infinite alternate;
+    box-shadow:
+            0 0 8px rgba(255, 20, 210, .3),
+            0 0 18px rgba(0, 220, 255, .18),
+            inset 0 0 15px rgba(130, 50, 255, .08);
+}
+
+@keyframes neon-border {
+    0%   { background-position: 0 0, 0% 50%; }
+    50%  { background-position: 0 0, 100% 50%; }
+    100% { background-position: 0 0, 0% 50%; }
+}
+
+@keyframes neon-glow {
+    from {
+        box-shadow:
+                0 0 6px rgba(255, 20, 210, .25),
+                0 0 14px rgba(0, 220, 255, .15);
+    }
+    to {
+        box-shadow:
+                0 0 12px rgba(255, 20, 210, .55),
+                0 0 28px rgba(0, 220, 255, .35),
+                0 0 38px rgba(140, 50, 255, .2);
+    }
+}
+
+/* Неоновые кнопки */
+body.theme-neon button {
+    transition: .25s ease;
+}
+
+body.theme-neon button:hover {
+    border-color: #00eaff !important;
+    box-shadow:
+            0 0 8px #00eaff,
+            0 0 18px rgba(0, 234, 255, .5);
+    transform: translateY(-1px);
+}
+
+body.theme-neon #toggle {
+    border: 1px solid #ff32d2;
+    box-shadow:
+            0 0 10px #ff32d2,
+            0 0 25px rgba(255, 50, 210, .55);
+}
+
+/* Светящиеся цифры таймера */
+body.theme-neon #clock {
+    color: #fff;
+    -webkit-text-fill-color: #fff;
+    background: none;
+    text-shadow:
+            0 0 5px #fff,
+            0 0 12px #00eaff,
+            0 0 25px #00bfff,
+            0 0 40px #a020ff;
+}
+
+/* Нижнее меню */
+body.theme-neon nav {
+    background: rgba(5, 2, 15, .96);
+    border: 1px solid rgba(170, 70, 255, .5);
+    box-shadow:
+            0 0 12px rgba(190, 40, 255, .35),
+            0 0 25px rgba(0, 220, 255, .15);
+}
+
+body.theme-neon nav button.on {
+    color: white;
+    background: linear-gradient(120deg, #a900ff, #ff20c8);
+    box-shadow:
+            0 0 10px #d000ff,
+            0 0 25px rgba(255, 20, 200, .6);
+}
+
+/* Неоновый акцент выделения */
+body.theme-neon input:focus,
+body.theme-neon select:focus {
+    outline: none;
+    border-color: #00eaff !important;
+    box-shadow:
+            0 0 6px #00eaff,
+            0 0 14px rgba(0, 234, 255, .45);
+}
+
+/* Отключение эффектов в старом режиме */
+body.mode-classic.theme-neon {
+    background: var(--bg) !important;
+}
+body.mode-classic.theme-neon .act-card,
+body.mode-classic.theme-neon .chart-card,
+body.mode-classic.theme-neon .form,
+body.mode-classic.theme-neon .month-sum,
+body.mode-classic.theme-neon .day-progress,
+body.mode-classic.theme-neon .week-strip,
+body.mode-classic.theme-neon .places-card,
+body.mode-classic.theme-neon .modal-card,
+body.mode-classic.theme-neon .timer-display {
+    background: var(--card) !important;
+    border: 1px solid var(--line) !important;
+    box-shadow: none !important;
+}
+
+/* Уважение к настройке уменьшения анимации */
+@media (prefers-reduced-motion: reduce) {
+    body.theme-neon *,
+    body.theme-neon *::before,
+    body.theme-neon *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}

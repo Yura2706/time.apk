@@ -19,16 +19,19 @@ let calCurrentDate = new Date();
 let notifiedMilestones = { date: null, m100: false, m125: false, m150: false };
 let editingId = null;
 let editingPlaceId = null;
+let activePlaceId = null;
 let ref = null;
 let lastJson = "";
-let audioCtx = null;
 
 /* live-состояние таймера */
 let tsumLog = 0;          // уже записанное за сегодня
 let raf = null;
+let lastFrameTs = 0;
 let lastSec = -1;
 let milestoneFor;         // для какого startTs вехи уже синхронизированы
 let lastTsumLog = 0;
+let logVersion = 0;
+let calcCache = null;
 
 /* ============================ HELPERS ============================ */
 const $ = id => document.getElementById(id);
@@ -86,6 +89,12 @@ function parseNorm(str, maxH, compact) {
 }
 const noWork = r => r.type === "off" || r.type === "sick";
 const localDateValue = (d = new Date()) => d.getFullYear() + "-" + p2(d.getMonth()+1) + "-" + p2(d.getDate());
+const fmtIsoDate = iso => {
+    const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return String(iso || "");
+    const d = new Date(+m[1], +m[2] - 1, +m[3]);
+    return `${m[3]}.${m[2]}.${m[1]} (${WD_SHORT[d.getDay()]})`;
+};
 
 let toastT;
 function toast(msg) {
@@ -126,12 +135,18 @@ function saveSettings() {
     applyUIStyles();
 }
 function applyUIStyles() {
-    const theme = ["light", "dark", "space"].includes(settings.theme) ? settings.theme : "auto";
+    const theme = ["light", "dark", "space", "neon"].includes(settings.theme) ? settings.theme : "auto";
     if (theme === "auto") document.documentElement.removeAttribute("data-theme");
     else document.documentElement.setAttribute("data-theme", theme);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "space" ? "#05060f" : theme === "light" ? "#f1f5f1" : "#0f1a14");
+    if (meta) {
+        meta.setAttribute(
+            "content",
+            theme === "neon" ? "#05020b" : theme === "space" ? "#05060f" : theme === "light" ? "#f1f5f1" : "#0f1a14"
+        );
+    }
     const cl = document.body.classList;
+    cl.toggle("theme-neon", theme === "neon");
     cl.toggle("mode-classic", settings.uiMode === "classic");
     cl.toggle("no-salary", !settings.salaryEnabled);
     cl.toggle("btn-electric", settings.buttonStyle === "electric");
@@ -156,7 +171,7 @@ function applyUIStyles() {
 }
 
 /* ============================ КОСМОС: звёздное небо ============================ */
-const SPACE = { raf: 0, stars: [], meteors: [], w: 0, h: 0, flow: 0, last: 0, nextMeteor: 0 };
+const SPACE = { raf: 0, stars: [], meteors: [], w: 0, h: 0, flow: 0, last: 0, drawn: 0, nextMeteor: 0 };
 const STAR_COLORS = ["#ffffff", "#bfe9ff", "#d9c9ff", "#ffe3b0"];
 const spaceActive = () => settings.theme === "space" && settings.uiMode !== "classic" && settings.spaceStars && !reduceMotion();
 const newStar = init => ({ x: Math.random() * SPACE.w, y: init ? Math.random() * SPACE.h : -4, z: .2 + Math.random() * .8,
@@ -164,15 +179,17 @@ const newStar = init => ({ x: Math.random() * SPACE.w, y: init ? Math.random() *
 function spaceResize() {
     const cv = $("space-canvas");
     if (!cv) return;
-    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
     SPACE.w = window.innerWidth; SPACE.h = window.innerHeight;
     cv.width = SPACE.w * dpr; cv.height = SPACE.h * dpr;
     cv.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
-    SPACE.stars = Array.from({ length: Math.round(Math.min(180, SPACE.w * SPACE.h / 4500)) }, () => newStar(true));
+    SPACE.stars = Array.from({ length: Math.round(Math.min(190, SPACE.w * SPACE.h / 4300)) }, () => newStar(true));
 }
 function spaceFrame(t) {
     const cv = $("space-canvas");
     if (!cv || !SPACE.raf) return;
+    if (t - (SPACE.drawn || 0) < 30) { SPACE.raf = requestAnimationFrame(spaceFrame); return; }
+    SPACE.drawn = t;
     const g = cv.getContext("2d");
     const dt = Math.min(.05, (t - (SPACE.last || t)) / 1000);
     SPACE.last = t;
@@ -228,6 +245,7 @@ function load() {
     } catch(e) { log = []; startTs = null; }
 }
 function local() {
+    logVersion++;
     try { localStorage.setItem(KEY_LOG, JSON.stringify({ log, startTs })); } catch(e) {}
 }
 function save() {
@@ -271,15 +289,37 @@ async function initSync() {
     } catch(e) { setSync("Только это устройство"); }
 }
 
-/* ============================ PLACES / NAVIGATION ============================ */
+/* ============================ PLACES / NAVIGATION & VISITS ============================ */
+function normalizePlace(p) {
+    if (!Array.isArray(p.visits)) {
+        const initialDate = p.ts ? localDateValue(new Date(p.ts)) : localDateValue();
+        p.visits = [{ id: p.ts || Date.now(), date: initialDate }];
+    }
+    p.visits.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    return p;
+}
 function loadPlaces() {
     try {
         const raw = JSON.parse(localStorage.getItem(KEY_PLACES) || "[]");
-        places = Array.isArray(raw) ? raw : [];
+        places = Array.isArray(raw) ? raw.map(normalizePlace) : [];
     } catch (e) { places = []; }
 }
 function savePlaces() {
     try { localStorage.setItem(KEY_PLACES, JSON.stringify(places)); } catch (e) {}
+}
+function addPlaceVisit(placeId, dateStr) {
+    const place = places.find(p => p.id === placeId);
+    if (!place) return false;
+    normalizePlace(place);
+    const date = dateStr || localDateValue();
+    place.visits.unshift({ id: Date.now() + Math.floor(Math.random() * 1000), date });
+    place.visits.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    savePlaces();
+    renderPlaces();
+    if (activePlaceId === placeId && $("place-modal") && !$("place-modal").hidden) {
+        renderPlaceModal();
+    }
+    return true;
 }
 function wazeUrl(lat, lon) {
     return `https://waze.com/ul?ll=${encodeURIComponent(lat)},${encodeURIComponent(lon)}&navigate=yes`;
@@ -305,7 +345,8 @@ function openExternalNav(url) {
 async function sharePlace(place) {
     if (!place) return;
     const navUrl = getNavUrl(place);
-    const text = `${place.title}\n${place.lat}, ${place.lon}\n${navUrl}`;
+    const count = (place.visits || []).length;
+    const text = `${place.title} (посещений: ${count})\n${place.lat}, ${place.lon}\n${navUrl}`;
     const cap = window.Capacitor;
     const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
     const P = (cap && cap.Plugins) || {};
@@ -372,7 +413,8 @@ function captureCurrentLocation() {
                 address: "",
                 lat,
                 lon,
-                ts: id
+                ts: id,
+                visits: [{ id, date: localDateValue(new Date(id)) }]
             };
             places.unshift(item);
             if (titleInput) titleInput.value = "";
@@ -405,13 +447,56 @@ function captureCurrentLocation() {
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
     );
 }
+function openPlaceModal(id) {
+    const place = places.find(p => p.id === id);
+    if (!place) return;
+    activePlaceId = id;
+    if ($("pm-add-date")) $("pm-add-date").value = localDateValue();
+    renderPlaceModal();
+    if ($("place-modal")) $("place-modal").hidden = false;
+}
+function closePlaceModal() {
+    if ($("place-modal")) $("place-modal").hidden = true;
+    activePlaceId = null;
+}
+function renderPlaceModal() {
+    const place = places.find(p => p.id === activePlaceId);
+    if (!place) { closePlaceModal(); return; }
+    normalizePlace(place);
+    const visits = place.visits;
+    const uniqueDays = new Set(visits.map(v => v.date)).size;
+
+    if ($("pm-title")) $("pm-title").textContent = "📍 " + place.title;
+    if ($("pm-sub")) $("pm-sub").textContent = `${place.lat}, ${place.lon}`;
+    if ($("pm-stats")) {
+        $("pm-stats").innerHTML = `
+          <div class="pm-stat-box"><b>${visits.length}</b><span>всего раз</span></div>
+          <div class="pm-stat-box"><b>${uniqueDays}</b><span>уникальных дней</span></div>
+        `;
+    }
+    const listEl = $("pm-list");
+    if (!listEl) return;
+    if (!visits.length) {
+        listEl.innerHTML = `<div class="places-empty">Посещений пока нет.<br>Нажмите «+1 Посещение», чтобы добавить дату.</div>`;
+        return;
+    }
+    listEl.innerHTML = visits.map((v, idx) => `
+      <div class="pm-visit-row" data-vid="${v.id}">
+        <span class="pm-idx">${visits.length - idx}.</span>
+        <input type="date" class="pm-date-edit" data-edit-visit="${v.id}" value="${escHtml(v.date)}">
+        <span class="pm-wd">${escHtml(fmtIsoDate(v.date).slice(-4))}</span>
+        <button type="button" class="place-del" data-del-visit="${v.id}" title="Удалить посещение" aria-label="Удалить посещение">×</button>
+      </div>
+    `).join("");
+}
 function renderPlaces() {
     const listEl = $("places-list");
     if (!listEl) return;
     const q = ($("place-search")?.value || "").trim().toLowerCase();
     const filtered = places.filter(p => {
         if (!q) return true;
-        const hay = `${p.title} ${p.address || ""} ${p.lat} ${p.lon} ${dt(p.ts)}`.toLowerCase();
+        const visitDates = (p.visits || []).map(v => `${v.date} ${fmtIsoDate(v.date)}`).join(" ");
+        const hay = `${p.title} ${p.address || ""} ${p.lat} ${p.lon} ${dt(p.ts)} ${visitDates}`.toLowerCase();
         return hay.includes(q);
     });
     if (!filtered.length) {
@@ -423,9 +508,12 @@ function renderPlaces() {
     const altLabel = altApp === "gmaps" ? "Maps" : "Waze";
 
     listEl.innerHTML = filtered.map(p => {
+        normalizePlace(p);
         const href = getNavUrl(p, currentApp);
         const altHref = getNavUrl(p, altApp);
-        const meta = `${dt(p.ts)} ${tmv(p.ts)} · ${p.lat}, ${p.lon}`;
+        const count = p.visits.length;
+        const lastVisit = count ? fmtIsoDate(p.visits[0].date) : `${dt(p.ts)}`;
+        const meta = `${lastVisit} · ${p.lat}, ${p.lon}`;
         if (editingPlaceId === p.id) {
             return `
               <div class="place-item editing" data-id="${p.id}">
@@ -438,11 +526,16 @@ function renderPlaces() {
         }
         return `
           <div class="place-item" data-id="${p.id}">
-            <a class="place-main" href="${href}" data-nav-url="${href}" target="_blank" rel="noopener noreferrer">
-              <div class="place-title">${escHtml(p.title)}</div>
+            <div class="place-main" data-open-place="${p.id}" role="button" tabindex="0" title="Открыть историю посещений">
+              <div class="place-title-row">
+                <span class="place-title">${escHtml(p.title)}</span>
+                <span class="place-count-badge">×${count}</span>
+              </div>
               <div class="place-meta">${escHtml(meta)}</div>
-            </a>
+            </div>
             <div class="place-btns">
+              <button type="button" class="place-plus1" data-plus-place="${p.id}" title="Добавить +1 посещение сегодня">+1</button>
+              <a class="place-alt" href="${href}" data-nav-url="${href}" target="_blank" rel="noopener noreferrer" title="Открыть в ${currentApp === "waze" ? "Waze" : "Maps"}">🧭</a>
               <a class="place-alt" href="${altHref}" data-nav-url="${altHref}" target="_blank" rel="noopener noreferrer" title="Открыть в ${altLabel}">${altLabel}</a>
               <button type="button" class="place-edit" data-edit-place="${p.id}" title="Переименовать" aria-label="Переименовать">✎</button>
               <button type="button" class="place-share" data-share-place="${p.id}" title="Поделиться" aria-label="Поделиться">📤</button>
@@ -495,6 +588,20 @@ function setupPlaces() {
                 openExternalNav(navLink.dataset.navUrl);
                 return;
             }
+            const plusBtn = e.target.closest("[data-plus-place]");
+            if (plusBtn) {
+                buzz();
+                const id = Number(plusBtn.dataset.plusPlace);
+                if (addPlaceVisit(id, localDateValue())) {
+                    toast("+1 посещение (" + dt(Date.now()) + ")");
+                }
+                return;
+            }
+            const openBtn = e.target.closest("[data-open-place]");
+            if (openBtn) {
+                openPlaceModal(Number(openBtn.dataset.openPlace));
+                return;
+            }
             const editBtn = e.target.closest("[data-edit-place]");
             if (editBtn) {
                 editingPlaceId = Number(editBtn.dataset.editPlace);
@@ -524,24 +631,84 @@ function setupPlaces() {
             const id = Number(delBtn.dataset.del);
             places = places.filter(p => p.id !== id);
             if (editingPlaceId === id) editingPlaceId = null;
+            if (activePlaceId === id) closePlaceModal();
             savePlaces();
             renderPlaces();
             toast("Точка удалена");
         });
         $("places-list").addEventListener("keydown", e => {
-            if (editingPlaceId === null) return;
-            if (e.key === "Enter") { e.preventDefault(); commitPlaceRename(editingPlaceId); }
-            if (e.key === "Escape") { e.preventDefault(); editingPlaceId = null; renderPlaces(); }
+            if (editingPlaceId !== null) {
+                if (e.key === "Enter") { e.preventDefault(); commitPlaceRename(editingPlaceId); }
+                if (e.key === "Escape") { e.preventDefault(); editingPlaceId = null; renderPlaces(); }
+                return;
+            }
+            const openBtn = e.target.closest("[data-open-place]");
+            if (openBtn && (e.key === "Enter" || e.key === " ")) {
+                e.preventDefault();
+                openPlaceModal(Number(openBtn.dataset.openPlace));
+            }
+        });
+    }
+
+    if ($("pm-close")) $("pm-close").onclick = closePlaceModal;
+    if ($("pm-done-btn")) $("pm-done-btn").onclick = closePlaceModal;
+    if ($("pm-nav-btn")) $("pm-nav-btn").onclick = () => {
+        const place = places.find(p => p.id === activePlaceId);
+        if (place) openExternalNav(getNavUrl(place));
+    };
+    if ($("pm-add-btn")) $("pm-add-btn").onclick = () => {
+        if (activePlaceId === null) return;
+        const d = ($("pm-add-date")?.value || localDateValue());
+        if (addPlaceVisit(activePlaceId, d)) {
+            buzz();
+            toast("Посещение добавлено");
+        }
+    };
+    if ($("pm-list")) {
+        $("pm-list").addEventListener("change", e => {
+            const inp = e.target.closest("[data-edit-visit]");
+            if (!inp || activePlaceId === null) return;
+            const place = places.find(p => p.id === activePlaceId);
+            if (!place) return;
+            const vid = Number(inp.dataset.editVisit);
+            const visit = (place.visits || []).find(v => v.id === vid);
+            if (visit && inp.value) {
+                visit.date = inp.value;
+                place.visits.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+                savePlaces();
+                renderPlaces();
+                renderPlaceModal();
+                toast("Дата обновлена");
+            }
+        });
+        $("pm-list").addEventListener("click", e => {
+            const delBtn = e.target.closest("[data-del-visit]");
+            if (!delBtn || activePlaceId === null) return;
+            const place = places.find(p => p.id === activePlaceId);
+            if (!place) return;
+            const vid = Number(delBtn.dataset.delVisit);
+            place.visits = (place.visits || []).filter(v => v.id !== vid);
+            savePlaces();
+            renderPlaces();
+            renderPlaceModal();
+            toast("Запись посещения удалена");
         });
     }
     renderPlaces();
 }
 
 /* ============================ CALC ============================ */
-function calc(records = log) {
+function calc() {
+    const n = normMin(), c = calcCache;
+    if (c && c.log === log && c.v === logVersion && c.n === n) return c.out;
+    const out = calcRaw();
+    calcCache = { log, v: logVersion, n, out };
+    return out;
+}
+function calcRaw() {
     const out = {}, acc = {};
     const T1 = normMs(), T2 = norm125Ms();
-    records.slice().sort((a,b) => a.start - b.start).forEach(r => {
+    log.slice().sort((a,b) => a.start - b.start).forEach(r => {
         const k = dayKey(r.start);
         if (r.split && !noWork(r)) {
             const a = Math.max(0, +r.split.a || 0), b = Math.max(0, +r.split.b || 0), c = Math.max(0, +r.split.c || 0);
@@ -622,8 +789,10 @@ function paintLegend() {
 }
 function paintLive(cur) { ring(cur); paintProgress(cur); }
 
-function frame() {
+function frame(ts) {
     if (startTs === null) { raf = null; return; }
+    if (ts - lastFrameTs < 30) { raf = requestAnimationFrame(frame); return; }
+    lastFrameTs = ts;
     const elapsed = Math.max(0, Date.now() - startTs);
     const f = (elapsed % 60000) / 60000;
     const sw = $("sw");
@@ -664,7 +833,9 @@ function confetti(power = 1) {
     const W = window.innerWidth, H = window.innerHeight;
     cv.width = W * dpr; cv.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const colors = settings.theme === "space" ? ["#7ef4ff", "#8a5cff", "#ffb84d", "#ff4f8b", "#ffffff"] : ["#00ffcc", "#2fa36a", "#e0a526", "#ff6b5e", "#ffffff"];
+    const colors = (settings.theme === "space" || settings.theme === "neon")
+        ? ["#7ef4ff", "#8a5cff", "#ffb84d", "#ff4f8b", "#ffffff"]
+        : ["#00ffcc", "#2fa36a", "#e0a526", "#ff6b5e", "#ffffff"];
     const ps = [];
     for (let i = 0; i < 80 * power; i++) {
         ps.push({
@@ -693,19 +864,16 @@ function confetti(power = 1) {
 /* ============================ NOTIFICATIONS ============================ */
 function playAudioSignal() {
     try {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        if (!audioCtx) audioCtx = new AC();
-        if (audioCtx.state === "suspended") audioCtx.resume();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
         osc.type = "sine";
-        osc.frequency.setValueAtTime(587.33, audioCtx.currentTime);
-        osc.frequency.setValueAtTime(880, audioCtx.currentTime + 0.15);
-        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
-        osc.connect(gain); gain.connect(audioCtx.destination);
-        osc.start(); osc.stop(audioCtx.currentTime + 0.5);
+        osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+        osc.frequency.setValueAtTime(880, ctx.currentTime + 0.15);
+        gain.gain.setValueAtTime(0.3, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.5);
     } catch(e) {}
 }
 function triggerNotification(title, body) {
@@ -907,9 +1075,11 @@ function renderDayChart(y, m, hasRecords) {
     const lastDay = new Date(y, m + 1, 0).getDate();
     const perDay = perDayMap(y, m);
     const types = {};
+    const mb = monthBounds(y, m);
     log.forEach(r => {
+        if (r.start < mb.start || r.start > mb.end) return;
         const d = new Date(r.start);
-        if (d.getFullYear() === y && d.getMonth() === m && (r.type === "off" || r.type === "sick" || r.type === "holiday")) {
+        if (r.type === "off" || r.type === "sick" || r.type === "holiday") {
             types[d.getDate()] = r.type;
         }
     });
@@ -956,9 +1126,10 @@ function renderActivityView() {
 
 function spaceDayInfo(y, m) {
     const types = {};
+    const mb = monthBounds(y, m);
     log.forEach(r => {
-        const d = new Date(r.start);
-        if (d.getFullYear() === y && d.getMonth() === m && r.type && r.type !== "work") types[d.getDate()] = r.type;
+        if (r.start < mb.start || r.start > mb.end || !r.type || r.type === "work") return;
+        types[new Date(r.start).getDate()] = r.type;
     });
     return { perDay: perDayMap(y, m), types };
 }
@@ -1371,9 +1542,10 @@ function renderCalendarView(container) {
     const firstDow = startSun ? new Date(year, month, 1).getDay() : (new Date(year, month, 1).getDay() + 6) % 7;
     const perDay = perDayMap(year, month);
     const types = {};
+    const mb = monthBounds(year, month);
     log.forEach(r => {
-        const d = new Date(r.start);
-        if (d.getFullYear() === year && d.getMonth() === month && r.type && r.type !== "work") types[d.getDate()] = r.type;
+        if (r.start < mb.start || r.start > mb.end || !r.type || r.type === "work") return;
+        types[new Date(r.start).getDate()] = r.type;
     });
     const todayStr = dt(Date.now());
 
@@ -1565,8 +1737,11 @@ function readEditTimes(r) {
     return { t, st, en };
 }
 function autoSplitFor(rec) {
-    const temp = log.map(x => x.id === rec.id ? { ...rec, split: undefined } : x);
-    return calc(temp)[rec.id] || { a: 0, b: 0, c: 0, d: 0 };
+    const saved = log;
+    log = log.map(x => x.id === rec.id ? { ...rec, split: undefined } : x);
+    const c = calc()[rec.id];
+    log = saved;
+    return c || { a: 0, b: 0, c: 0, d: 0 };
 }
 function editSplitFill(v) {
     Object.keys(SPLIT_IDS).forEach(k => { const m = Math.round((v[k] || 0) / 60000); $(SPLIT_IDS[k]).value = Math.floor(m / 60) + ":" + p2(m % 60); });
@@ -1632,6 +1807,7 @@ function saveEdit() {
     }
     r.type = T.t; r.start = T.st; r.end = T.en;
     if (split) r.split = split; else delete r.split;
+    logVersion++;
     log.sort((x, y2) => x.start - y2.start);
     save(); closeEdit(); render(); toast("Запись обновлена");
 }
@@ -1679,8 +1855,10 @@ function previewManual() {
     const st = new Date(y, mo - 1, da, +a.slice(0,2), +a.slice(3,5)).getTime();
     let en = new Date(y, mo - 1, da, +b.slice(0,2), +b.slice(3,5)).getTime();
     if (en <= st) en += 864e5;
-    const temp = log.concat([{ id: "__preview", start: st, end: en, type: "work" }]);
-    const c = calc(temp)["__preview"] || { a: 0, b: 0, c: 0 };
+    const saved = log;
+    log = log.concat([{ id: "__preview", start: st, end: en, type: "work" }]);
+    const c = calc()["__preview"] || { a: 0, b: 0, c: 0 };
+    log = saved;
     $("pv").innerHTML = `Длительность: <b>${dur(en - st)}</b><br>` +
         `<span style="font-size:12px">100%: ${z(c.a)} · 125%: ${z(c.b)} · 150%: ${z(c.c)}</span>`;
     $("add").disabled = false;
@@ -1951,9 +2129,29 @@ function reportTxt(d) {
     const line = "-".repeat(w.reduce((a, b) => a + b, 0) + 2 * (w.length - 1));
     return [d.title, "", fmtRow(d.headers), line].concat(d.rows.map(fmtRow), [line, fmtRow(d.foot)]).join("\r\n") + "\r\n";
 }
+
+let xlsxPromise = null;
+function loadXLSX() {
+    if (typeof XLSX !== "undefined") return Promise.resolve(true);
+    if (xlsxPromise) return xlsxPromise;
+    const load = src => new Promise(res => {
+        const sc = document.createElement("script");
+        sc.src = src;
+        sc.onload = () => res(typeof XLSX !== "undefined");
+        sc.onerror = () => { sc.remove(); res(false); };
+        document.head.appendChild(sc);
+    });
+    toast("Загружаю модуль Excel…");
+    xlsxPromise = load("xlsx.full.min.js")
+        .then(ok => ok || load("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"))
+        .then(ok => { if (!ok) xlsxPromise = null; return ok; });
+    return xlsxPromise;
+}
+const XLSX_MISSING = "Модуль Excel не загрузился (нужен интернет или файл xlsx.full.min.js рядом с приложением)";
+
 async function exportAs(kind) {
     if (kind === "json") return exportBackup();
-    if ((kind === "ods") && typeof XLSX === "undefined") { alert("Библиотека Excel не загружена (нужен интернет или локальный файл xlsx.full.min.js)"); return; }
+    if (kind === "ods" && !(await loadXLSX())) { alert(XLSX_MISSING); return; }
     const d = reportData();
     if (!d) return;
     let name = d.file, mime, b64;
@@ -1982,7 +2180,7 @@ async function exportBackup() {
 }
 
 async function exportXLSX() {
-    if (typeof XLSX === "undefined") { alert("Библиотека Excel не загружена (нужен интернет или локальный файл xlsx.full.min.js)"); return; }
+    if (!(await loadXLSX())) { alert(XLSX_MISSING); return; }
     const d = reportData();
     if (!d) return;
     const cc = calc();
@@ -2019,7 +2217,7 @@ function parseTimeCell(v) {
     if (!m) return null;
     let h = +m[1];
     if (m[4]) { h %= 12; if (/pm/i.test(m[4])) h += 12; }
-    return h > 24 || (h === 24 && (+m[2] > 0 || (+m[3] || 0) > 0)) || +m[2] > 59 ? null : h * 3600 + +m[2] * 60 + (+m[3] || 0);
+    return h > 24 || +m[2] > 59 ? null : h * 3600 + +m[2] * 60 + (+m[3] || 0);
 }
 function mapType(v) {
     const t = String(v == null ? "" : v).toLowerCase();
@@ -2115,6 +2313,7 @@ function addRecords(recs) {
         ids.add(rec.id); have.add(k); log.push(rec); added++;
     });
     log.sort((a, b) => a.start - b.start);
+    logVersion++;
     return { added, dup };
 }
 function decodeText(buf) {
@@ -2131,9 +2330,8 @@ function tableFromText(text) {
 }
 async function readImportFile(file) {
     const ext = (file.name.split(".").pop() || "").toLowerCase();
-    const needLib = () => { if (typeof XLSX === "undefined") throw new Error("Для Excel/ODS нужна библиотека xlsx (интернет или локальный файл xlsx.full.min.js)"); };
     if (["xlsx", "xlsm", "xls", "ods"].includes(ext)) {
-        needLib();
+        if (!(await loadXLSX())) throw new Error(XLSX_MISSING);
         const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
         let recs = [];
         wb.SheetNames.forEach(n => { recs = recs.concat(recordsFromTable(XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: "" }))); });
@@ -2166,7 +2364,7 @@ async function importFile(file) {
             extra.places.forEach(p => {
                 if (p && isFinite(+p.lat) && isFinite(+p.lon)) {
                     const k = `${p.lat}_${p.lon}_${p.title}`;
-                    if (!seen.has(k)) { seen.add(k); places.push(p); }
+                    if (!seen.has(k)) { seen.add(k); places.push(normalizePlace(p)); }
                 }
             });
             savePlaces();
@@ -2374,6 +2572,7 @@ function saveSettingsFromModal() {
 /* ============================ CLOCK ============================ */
 function startClock() {
     const tick = () => {
+        if (document.hidden) return;
         const d = new Date();
         if ($("real-clock")) $("real-clock").textContent = p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds());
         if (startTs !== null && !raf && $("clock")) $("clock").textContent = dur(Date.now() - startTs);
@@ -2838,6 +3037,7 @@ function init() {
             } else {
                 const end = Date.now();
                 log.push({ id: Date.now(), start: startTs, end, type: "work" });
+                logVersion++;
                 toast("Смена записана · " + durHM(end - startTs));
                 startTs = null;
             }
@@ -2875,6 +3075,7 @@ function init() {
                 if (en <= st) en += 864e5;
             }
             log.push({ id: Date.now(), start: st, end: en, type });
+            logVersion++;
             log.sort((x, y2) => x.start - y2.start);
             calCurrentDate = new Date(y, mo - 1, 1);
             save(); render();
@@ -2905,7 +3106,7 @@ function init() {
 
     if ($("clear")) $("clear").onclick = () => {
         if (!confirm("Удалить ВСЕ записи без возможности восстановления?")) return;
-        log = []; startTs = null; save(); render();
+        log = []; startTs = null; logVersion++; save(); render();
     };
 
     if ($("reset-order")) $("reset-order").onclick = () => { resetOrder(); toast("Порядок блоков сброшен"); };
@@ -2944,7 +3145,7 @@ function init() {
 
     document.addEventListener("keydown", e => {
         if (e.key !== "Escape") return;
-        closeSettings(); closeEdit();
+        closeSettings(); closeEdit(); closePlaceModal();
         if ($("export-modal")) $("export-modal").hidden = true;
     });
 
