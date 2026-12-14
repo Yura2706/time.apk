@@ -11,6 +11,7 @@
     input.forEach((item, index) => {
       const fail = reason => errors.push("Запись " + (index + 1) + ": " + reason);
       if (!item || typeof item !== "object") return fail("неверный формат");
+      if (item.start === null || item.start === undefined || item.end === null || item.end === undefined) return fail("не указаны начало или конец");
       const start = Number(item.start), end = Number(item.end);
       if (!Number.isFinite(start) || !Number.isFinite(end)) return fail("дата или время не являются числом");
       if (start < 0 || end < start) return fail("неверный диапазон времени");
