@@ -4,7 +4,7 @@ const KEY_SETTINGS = "timeTracker.settings.v1";
 const KEY_PLACES = "timeTracker.places.v1";
 const DEFAULT_SETTINGS = {
     dailyNorm: 8.5, monthlyNorm: 182, firstDayOfWeek: 1,
-    activityStyle: "calendar", theme: "auto",
+    activityStyle: "calendar", theme: "space",
     buttonStyle: "electric", borderStyle: "classic",
     clockStyle: "electric", notifyEnable: false,
     uiMode: "new", salaryEnabled: true,
