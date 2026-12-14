@@ -114,13 +114,13 @@ function loadSettings() {
             dailyNorm: parseFloat(s.dailyNorm) > 0 ? Math.round(parseFloat(s.dailyNorm) * 60) / 60 : DEFAULT_SETTINGS.dailyNorm,
             monthlyNorm: parseFloat(s.monthlyNorm) > 0 ? Math.round(parseFloat(s.monthlyNorm) * 60) / 60 : DEFAULT_SETTINGS.monthlyNorm,
             firstDayOfWeek: s.firstDayOfWeek !== undefined ? Number(s.firstDayOfWeek) : DEFAULT_SETTINGS.firstDayOfWeek,
-            activityStyle: s.activityStyle || DEFAULT_SETTINGS.activityStyle,
-            theme: s.theme || DEFAULT_SETTINGS.theme,
+            activityStyle: s.activityStyle === "cards" ? "cards" : "calendar",
+            theme: s.theme === "neon" ? "neon" : "space",
             buttonStyle: s.buttonStyle || DEFAULT_SETTINGS.buttonStyle,
             borderStyle: s.borderStyle || DEFAULT_SETTINGS.borderStyle,
             clockStyle: s.clockStyle || DEFAULT_SETTINGS.clockStyle,
             notifyEnable: !!s.notifyEnable,
-            uiMode: s.uiMode === "classic" ? "classic" : "new",
+            uiMode: "new",
             salaryEnabled: s.salaryEnabled !== false,
             spaceStars: s.spaceStars !== false,
             spaceFlow: (s.spaceFlow !== undefined ? s.spaceFlow : s.spaceWarp) !== false,
@@ -135,7 +135,7 @@ function saveSettings() {
     applyUIStyles();
 }
 function applyUIStyles() {
-    const theme = ["light", "dark", "space", "neon"].includes(settings.theme) ? settings.theme : "auto";
+    const theme = settings.theme === "neon" ? "neon" : "space";
     if (theme === "auto") document.documentElement.removeAttribute("data-theme");
     else document.documentElement.setAttribute("data-theme", theme);
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -147,7 +147,7 @@ function applyUIStyles() {
     }
     const cl = document.body.classList;
     cl.toggle("theme-neon", theme === "neon");
-    cl.toggle("mode-classic", settings.uiMode === "classic");
+    cl.remove("mode-classic");
     cl.toggle("no-salary", !settings.salaryEnabled);
     cl.toggle("btn-electric", settings.buttonStyle === "electric");
     cl.toggle("btn-cosmic", settings.buttonStyle === "cosmic");
@@ -1114,12 +1114,8 @@ function renderActivityView() {
     applyOrder("activity-view-container");
     if (fx()) renderStats($("act-stats"));
     const main = $("act-main");
-    const style = settings.activityStyle || "calendar";
-    if (style === "heatmap") renderHeatmapView(main);
-    else if (style === "cards") renderCardsView(main);
-    else if (style === "donut") renderDonutView(main);
-    else if (style === "galaxy") renderGalaxyView(main);
-    else if (style === "orbits") renderOrbitsView(main);
+    const style = settings.activityStyle === "cards" ? "cards" : "calendar";
+    if (style === "cards") renderCardsView(main);
     else renderCalendarView(main);
     if (fx()) { renderTrend($("act-trend")); renderInsights($("act-insights")); }
     runCountUps(container);
@@ -2455,8 +2451,8 @@ function closeSettings(commit) {
 }
 function previewSettings() {
     if (!settingsSnapshot) return;
-    settings.theme = $("set-theme").value;
-    settings.uiMode = $("set-ui-mode").value === "classic" ? "classic" : "new";
+    settings.theme = $("set-theme").value === "neon" ? "neon" : "space";
+    settings.uiMode = "new";
     settings.buttonStyle = $("set-btn-style").value;
     settings.borderStyle = $("set-border-style").value;
     settings.clockStyle = $("set-clock-style").value;
@@ -2551,7 +2547,7 @@ function saveSettingsFromModal() {
     settings.buttonStyle = $("set-btn-style").value;
     settings.borderStyle = $("set-border-style").value;
     settings.clockStyle = $("set-clock-style").value;
-    settings.activityStyle = $("set-activity-style").value;
+    settings.activityStyle = $("set-activity-style").value === "cards" ? "cards" : "calendar";
     settings.firstDayOfWeek = Number($("set-first-day").value);
     settings.notifyEnable = $("set-notify").checked;
     settings.salaryEnabled = $("set-salary").checked;
