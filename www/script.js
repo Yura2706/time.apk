@@ -15,6 +15,8 @@ let tick = null;
 let ref = null;
 let lastJson = "";
 let pendingImport = [];
+let pendingSettings = null;
+let importErrors = [];
 
 let filter = { kind: "all", from: null, to: null };
 
@@ -104,19 +106,27 @@ let tsumLog = 0;
 function load() {
     try {
         const d = JSON.parse(localStorage.getItem(KEY_LOG) || "{}");
-        log = d.log || [];
-        startTs = d.startTs || null;
+        const checked = window.TimeTrackerCore ? TimeTrackerCore.validateRecords(d.log || []) : { valid: d.log || [] };
+        log = checked.valid;
+        startTs = Number.isFinite(Number(d.startTs)) && d.startTs !== null ? Number(d.startTs) : null;
     } catch (e) { log = []; startTs = null; }
 }
 function local() {
-    try { localStorage.setItem(KEY_LOG, JSON.stringify({ log, startTs })); } catch (e) { }
+    try {
+        localStorage.setItem(KEY_LOG, JSON.stringify({ log, startTs }));
+        return true;
+    } catch (e) {
+        setSync("Ошибка сохранения — экспортируйте данные");
+        return false;
+    }
 }
 function save() {
-    local();
+    if (!local()) return false;
     if (ref) {
         lastJson = JSON.stringify({ log, startTs });
         ref.set({ log, startTs }).catch(() => setSync("Ошибка синхронизации"));
     }
+    return true;
 }
 function setSync(t) { $("sync").textContent = t; }
 
@@ -301,6 +311,59 @@ function render() {
     }
 
     drawHeatmap();
+    renderYearStats();
+}
+
+
+/* ============================== ANNUAL STATISTICS ============================== */
+function fmtHours(ms) { return (Math.max(0, ms) / HOUR).toFixed(1).replace(".", ",") + " ч"; }
+function renderYearStats() {
+    const picker = $("stats-year");
+    if (!picker || !window.TimeTrackerCore) return;
+    const years = [...new Set(log.map(r => new Date(r.start).getFullYear()))].filter(Number.isFinite);
+    const currentYear = new Date().getFullYear();
+    if (!years.includes(currentYear)) years.push(currentYear);
+    years.sort((a, b) => b - a);
+    const selected = Number(picker.value) || currentYear;
+    picker.innerHTML = "";
+    years.forEach(year => {
+        const option = document.createElement("option");
+        option.value = String(year); option.textContent = String(year);
+        picker.appendChild(option);
+    });
+    picker.value = String(years.includes(selected) ? selected : currentYear);
+    const report = TimeTrackerCore.buildYearStats(log, Number(picker.value), settings.dailyNorm, settings.monthlyNorm);
+    $("year-hours").textContent = fmtHours(report.totalHours);
+    $("year-overtime").textContent = fmtHours(report.overtime);
+    const diff = report.difference;
+    $("year-difference").textContent = (diff >= 0 ? "+" : "−") + fmtHours(Math.abs(diff));
+    $("year-difference").style.color = diff >= 0 ? "var(--go)" : "var(--stop)";
+    const max = Math.max(1, ...report.months.map(m => m.hours), ...report.months.map(m => m.normMs));
+    const chart = $("year-chart"); chart.innerHTML = "";
+    report.months.forEach(m => {
+        const wrap = document.createElement("div"); wrap.className = "year-bar-wrap";
+        const bar = document.createElement("div");
+        bar.className = "year-bar" + (m.hours > m.normMs ? " over" : "");
+        bar.style.height = Math.max(2, m.hours / max * 100) + "%";
+        bar.title = MONTH_NAMES[m.month] + ": " + fmtHours(m.hours) + " / норма " + fmtHours(m.normMs);
+        const label = document.createElement("span"); label.className = "year-bar-label";
+        label.textContent = MONTH_NAMES[m.month].slice(0, 1);
+        wrap.append(bar, label); chart.appendChild(wrap);
+    });
+    const rows = $("year-months"); rows.innerHTML = "";
+    report.months.forEach(m => {
+        const row = document.createElement("div"); row.className = "year-month-row";
+        const name = document.createElement("span"); name.className = "year-month-name"; name.textContent = MONTH_NAMES[m.month];
+        const track = document.createElement("div"); track.className = "year-month-track";
+        const fill = document.createElement("div"); fill.className = "year-month-fill" + (m.hours > m.normMs ? " over" : "");
+        fill.style.width = Math.min(100, m.normMs > 0 ? m.hours / m.normMs * 100 : 0) + "%";
+        track.appendChild(fill);
+        const value = document.createElement("span"); value.className = "year-month-value";
+        const delta = m.difference;
+        value.textContent = fmtHours(m.hours) + " · " + (delta >= 0 ? "+" : "−") + fmtHours(Math.abs(delta));
+        value.title = "Переработка по дням: " + fmtHours(m.overtime) + "; записей: " + m.entries;
+        row.append(name, track, value); rows.appendChild(row);
+    });
 }
 
 /* ============================== HEATMAP ============================== */
@@ -631,17 +694,17 @@ async function exportXlsx() {
 async function exportJson() {
     const list = exportList();
     if (list === null) return;
-    if (!list.length) { alert("В выбранном периоде нет записей"); return; }
+    if (!log.length && startTs === null) { alert("Нет данных для резервной копии"); return; }
     const name = "uchet-vremeni-backup.json";
-    const jsonStr = JSON.stringify({ version: 1, exportedAt: Date.now(), settings, log: list }, null, 2);
+    const jsonStr = JSON.stringify({ version: 2, exportedAt: Date.now(), settings: { ...settings }, log: log.slice(), startTs }, null, 2);
     const P = window.Capacitor && Capacitor.Plugins;
     if (P && P.Filesystem && P.Share) {
         const bytes = new TextEncoder().encode(jsonStr);
         let bin = ""; for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
         const b64 = btoa(bin);
-        await P.Filesystem.writeFile({ path: name, data: b64, directory: "CACHE" });
+        await P.Filesystem.writeFile({ path: name, data: b64, directory: "CACHE", recursive: true });
         const u = await P.Filesystem.getUri({ path: name, directory: "CACHE" });
-        await P.Share.share({ title: "Резервная копия", url: u.uri });
+        await P.Share.share({ title: "Резервная копия", url: u.uri, dialogTitle: "Сохранить резервную копию" });
     } else {
         const blob = new Blob([jsonStr], { type: "application/json" });
         const a = document.createElement("a");
@@ -755,40 +818,50 @@ function parseExcelRows(rawRows) {
 function handleFileImport(file) {
     if (!file) return;
     const isJson = file.name.toLowerCase().endsWith(".json");
+    const isCsv = file.name.toLowerCase().endsWith(".csv");
     const reader = new FileReader();
     if (isJson) {
         reader.onload = e => {
             try {
                 const parsed = JSON.parse(e.target.result);
-                const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.log) ? parsed.log : []);
-                const valid = list.filter(x => x && x.start && x.end !== undefined).map(x => ({
-                    id: x.id || (x.start + Math.floor(Math.random() * 10000)),
-                    start: +x.start,
-                    end: +x.end,
-                    type: x.type || "work"
-                }));
-                if (parsed && parsed.settings) {
-                    const s = parsed.settings;
-                    settings = {
-                        dailyNorm: parseFloat(s.dailyNorm) > 0 ? parseFloat(s.dailyNorm) : DEFAULT_SETTINGS.dailyNorm,
-                        monthlyNorm: parseFloat(s.monthlyNorm) > 0 ? parseFloat(s.monthlyNorm) : DEFAULT_SETTINGS.monthlyNorm
-                    };
-                    saveSettings();
-                }
-                showImportModal(file.name, valid);
+                if (!parsed || typeof parsed !== "object") throw new Error("Неверная структура резервной копии");
+                const list = Array.isArray(parsed) ? parsed : parsed.log;
+                if (!Array.isArray(list)) throw new Error("В файле нет списка записей");
+                const checked = TimeTrackerCore.validateRecords(list);
+                if (!checked.valid.length) throw new Error("Не найдено корректных записей");
+                pendingSettings = parsed.settings && typeof parsed.settings === "object" ? {
+                    dailyNorm: Number(parsed.settings.dailyNorm) > 0 && Number(parsed.settings.dailyNorm) <= 24 ? Number(parsed.settings.dailyNorm) : DEFAULT_SETTINGS.dailyNorm,
+                    monthlyNorm: Number(parsed.settings.monthlyNorm) > 0 && Number(parsed.settings.monthlyNorm) <= 1000 ? Number(parsed.settings.monthlyNorm) : DEFAULT_SETTINGS.monthlyNorm
+                } : null;
+                importErrors = checked.errors;
+                showImportModal(file.name, checked.valid);
             } catch (err) { alert("Ошибка чтения JSON: " + err.message); }
         };
         reader.readAsText(file);
+    } else if (isCsv) {
+        reader.onload = e => {
+            try {
+                const rows = e.target.result.split(/\\r?\\n/).filter(Boolean).map(line => line.split(";").length > 1 ? line.split(";") : line.split(","));
+                const valid = parseExcelRows(rows);
+                const checked = TimeTrackerCore.validateRecords(valid);
+                importErrors = checked.errors;
+                pendingSettings = null;
+                showImportModal(file.name, checked.valid);
+            } catch (err) { alert("Ошибка чтения CSV: " + err.message); }
+        };
+        reader.readAsText(file, "utf-8");
     } else {
         reader.onload = e => {
             try {
                 if (typeof XLSX === "undefined") { alert("Модуль Excel не загружен"); return; }
                 const data = new Uint8Array(e.target.result);
-                const wb = XLSX.read(data, { type: "array" });
+                const wb = XLSX.read(data, { type: "array", cellDates: true });
                 const sheet = wb.Sheets[wb.SheetNames[0]];
                 const rawRows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
-                const valid = parseExcelRows(rawRows);
-                showImportModal(file.name, valid);
+                const checked = TimeTrackerCore.validateRecords(parseExcelRows(rawRows));
+                importErrors = checked.errors;
+                pendingSettings = null;
+                showImportModal(file.name, checked.valid);
             } catch (err) { alert("Ошибка чтения Excel: " + err.message); }
         };
         reader.readAsArrayBuffer(file);
@@ -803,8 +876,12 @@ function showImportModal(fileName, records) {
     pendingImport = records.sort((a, b) => a.start - b.start);
     const totalMs = pendingImport.reduce((acc, r) => acc + (r.end - r.start), 0);
     const firstD = dt(pendingImport[0].start), lastD = dt(pendingImport[pendingImport.length - 1].start);
-    $("import-summary").innerHTML =
-        `<b>Файл:</b> ${fileName}<br>` +
+    $("import-summary").textContent = "";
+    const summary = document.createElement("div");
+    summary.textContent = "Файл: " + fileName + " · Найдено корректных записей: " + pendingImport.length + " · Период: " + firstD + " — " + lastD + " · Суммарно: " + dur(totalMs) + " · Ошибок пропущено: " + importErrors.length + " · Текущих записей: " + log.length;
+    $("import-summary").appendChild(summary);
+    $("import-summary").innerHTML +=
+        `<br>` +
         `<b>Найдено смен:</b> ${pendingImport.length}<br>` +
         `<b>Период:</b> ${firstD} — ${lastD}<br>` +
         `<b>Суммарно:</b> ${dur(totalMs)}<br>` +
@@ -822,7 +899,7 @@ async function tryAutoBackup() {
     if (!log.length) return;
 
     const ok = confirm("Прошла неделя с последнего бэкапа. Сохранить резервную копию в папку?");
-    if (!ok) { localStorage.setItem(KEY_BACKUP, String(Date.now())); return; }
+    if (!ok) return;
     try {
         const dir = await window.showDirectoryPicker({ mode: "readwrite" });
         const name = "uchet-vremeni-" + new Date().toISOString().slice(0, 10) + ".json";
@@ -953,18 +1030,24 @@ $("import-apply").onclick = () => {
     let count = 0;
     if (mode === "replace") { log = pendingImport.slice(); count = log.length; }
     else {
-        const existing = new Set(log.map(r => r.start));
-        const toAdd = pendingImport.filter(r => !existing.has(r.start));
+        const signature = r => [r.start, r.end, r.type || "work"].join(":");
+        const existing = new Set(log.map(signature));
+        const toAdd = pendingImport.filter(r => !existing.has(signature(r)));
         log = log.concat(toAdd).sort((a, b) => a.start - b.start);
         count = toAdd.length;
     }
-    save(); render();
+    if (pendingSettings) { settings = { ...pendingSettings }; saveSettings(); }
+    if (!save()) { alert("Не удалось сохранить импорт. Проверьте свободное место и экспортируйте текущие данные."); return; }
+    render();
     $("import-modal").hidden = true; buzz();
     alert(`Импортировано смен: ${count} (всего: ${log.length})`);
-    pendingImport = [];
+    pendingImport = []; pendingSettings = null; importErrors = [];
 };
 
-document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
+$("stats-year").onchange = renderYearStats;
+document.addEventListener("visibilitychange", () => { if (document.hidden) { local(); } else { render(); loop(); } });
+window.addEventListener("pagehide", () => { local(); });
+window.addEventListener("pageshow", () => { load(); render(); loop(); });
 
 /* ============================== INIT ============================== */
 loadSettings();
@@ -974,4 +1057,5 @@ loop();
 setSync("Хранится на телефоне");
 applyChip("all");
 initSync();
-setTimeout(tryAutoBackup, 2000);
+// Browser folder picker is not available in Android WebView; use the explicit Share export there.
+if (!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) setTimeout(tryAutoBackup, 2000);
