@@ -829,9 +829,9 @@ function handleFileImport(file) {
                 const list = Array.isArray(parsed) ? parsed : parsed.log;
                 if (!Array.isArray(list)) throw new Error("В файле нет списка записей");
                 const checked = TimeTrackerCore.validateRecords(list);
-                if (!checked.valid.length) throw new Error("Не найдено корректных записей");
                 pendingStartTs = parsed.startTs === null || parsed.startTs === undefined ? null : Number(parsed.startTs);
                 if (pendingStartTs !== null && !Number.isFinite(pendingStartTs)) throw new Error("Некорректное время активного таймера");
+                if (!checked.valid.length && pendingStartTs === null) throw new Error("Не найдено корректных записей или активного таймера");
                 pendingSettings = parsed.settings && typeof parsed.settings === "object" ? {
                     dailyNorm: Number(parsed.settings.dailyNorm) > 0 && Number(parsed.settings.dailyNorm) <= 24 ? Number(parsed.settings.dailyNorm) : DEFAULT_SETTINGS.dailyNorm,
                     monthlyNorm: Number(parsed.settings.monthlyNorm) > 0 && Number(parsed.settings.monthlyNorm) <= 1000 ? Number(parsed.settings.monthlyNorm) : DEFAULT_SETTINGS.monthlyNorm
@@ -874,13 +874,14 @@ function handleFileImport(file) {
 }
 
 function showImportModal(fileName, records) {
-    if (!records.length) {
+    if (!records.length && pendingStartTs === undefined) {
         alert("В файле «" + fileName + "» не найдено записей. Проверьте столбцы «Число», «Начало», «Конец».");
         return;
     }
     pendingImport = records.sort((a, b) => a.start - b.start);
     const totalMs = pendingImport.reduce((acc, r) => acc + (r.end - r.start), 0);
-    const firstD = dt(pendingImport[0].start), lastD = dt(pendingImport[pendingImport.length - 1].start);
+    const firstD = pendingImport.length ? dt(pendingImport[0].start) : "—";
+    const lastD = pendingImport.length ? dt(pendingImport[pendingImport.length - 1].start) : "—";
     $("import-summary").textContent = "Файл: " + fileName + " · Корректных записей: " + pendingImport.length + " · Период: " + firstD + " — " + lastD + " · Суммарно: " + dur(totalMs) + " · Пропущено ошибочных: " + importErrors.length + " · Текущих записей: " + log.length;
     $("import-modal").hidden = false;
     buzz();
@@ -1021,7 +1022,7 @@ $("export-csv-btn").onclick = exportCsv;
 
 $("import-close").onclick = $("import-cancel").onclick = () => { $("import-modal").hidden = true; pendingImport = []; pendingSettings = null; pendingStartTs = undefined; importErrors = []; };
 $("import-apply").onclick = () => {
-    if (!pendingImport || !pendingImport.length) return;
+    if ((!pendingImport || !pendingImport.length) && pendingStartTs === undefined) return;
     const mode = document.querySelector('input[name="import-mode"]:checked')?.value || "merge";
     let count = 0;
     if (mode === "replace") { log = pendingImport.slice(); count = log.length; }
