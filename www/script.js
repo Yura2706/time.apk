@@ -818,6 +818,7 @@ function parseExcelRows(rawRows) {
 
 function handleFileImport(file) {
     if (!file) return;
+    pendingSettings = null; pendingStartTs = undefined; importErrors = [];
     const isJson = file.name.toLowerCase().endsWith(".json");
     const isCsv = file.name.toLowerCase().endsWith(".csv");
     const reader = new FileReader();
