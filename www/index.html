@@ -89,6 +89,21 @@
       <div class="heat-hint">Коснитесь ячейки, чтобы увидеть записи этого дня.</div>
     </div>
 
+    <section class="year-stats" aria-labelledby="year-stats-title">
+      <div class="year-stats-head">
+        <div><h2 id="year-stats-title">Статистика за год</h2><p>Рабочее время и сравнение с нормой</p></div>
+        <label class="year-picker">Год<select id="stats-year" aria-label="Год статистики"></select></label>
+      </div>
+      <div class="year-kpis">
+        <div><span>Отработано</span><b id="year-hours">—</b></div>
+        <div><span>Переработка по дням</span><b id="year-overtime">—</b></div>
+        <div><span>Разница с нормой</span><b id="year-difference">—</b></div>
+      </div>
+      <div class="year-chart" id="year-chart" aria-label="График часов по месяцам"></div>
+      <div class="year-months" id="year-months"></div>
+      <p class="stats-note">Сравнение выполняется с месячной нормой из настроек. Переработка — часы сверх дневной нормы, отдельно по каждому дню.</p>
+    </section>
+
     <div class="hist-actions">
       <div class="hist-grid">
         <button id="btn-export" class="hist-act-btn primary">📤 Экспорт</button>
@@ -225,7 +240,7 @@
       <div style="font-size:13px;font-weight:700;color:var(--ink);margin-top:2px">Режим импорта:</div>
       <label class="radio-row">
         <input type="radio" name="import-mode" value="merge" checked>
-        <div><div>Объединить с текущими</div><div style="font-size:11px;color:var(--mute);font-weight:400">Дубликаты по времени начала будут пропущены</div></div>
+        <div><div>Объединить с текущими</div><div style="font-size:11px;color:var(--mute);font-weight:400">Полностью совпадающие записи будут пропущены</div></div>
       </label>
       <label class="radio-row">
         <input type="radio" name="import-mode" value="replace">
