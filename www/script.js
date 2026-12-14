@@ -16,6 +16,7 @@ let ref = null;
 let lastJson = "";
 let pendingImport = [];
 let pendingSettings = null;
+let pendingStartTs = undefined;
 let importErrors = [];
 
 let filter = { kind: "all", from: null, to: null };
@@ -597,7 +598,7 @@ function buildMonthList() {
 }
 
 function openExportModal() {
-    if (!log.length) { alert("Нет записей для экспорта"); return; }
+    if (!log.length && startTs === null) { alert("Нет записей для экспорта"); return; }
     buildMonthList();
     $("export-modal").hidden = false;
 }
@@ -829,6 +830,8 @@ function handleFileImport(file) {
                 if (!Array.isArray(list)) throw new Error("В файле нет списка записей");
                 const checked = TimeTrackerCore.validateRecords(list);
                 if (!checked.valid.length) throw new Error("Не найдено корректных записей");
+                pendingStartTs = parsed.startTs === null || parsed.startTs === undefined ? null : Number(parsed.startTs);
+                if (pendingStartTs !== null && !Number.isFinite(pendingStartTs)) throw new Error("Некорректное время активного таймера");
                 pendingSettings = parsed.settings && typeof parsed.settings === "object" ? {
                     dailyNorm: Number(parsed.settings.dailyNorm) > 0 && Number(parsed.settings.dailyNorm) <= 24 ? Number(parsed.settings.dailyNorm) : DEFAULT_SETTINGS.dailyNorm,
                     monthlyNorm: Number(parsed.settings.monthlyNorm) > 0 && Number(parsed.settings.monthlyNorm) <= 1000 ? Number(parsed.settings.monthlyNorm) : DEFAULT_SETTINGS.monthlyNorm
@@ -841,7 +844,9 @@ function handleFileImport(file) {
     } else if (isCsv) {
         reader.onload = e => {
             try {
-                const rows = e.target.result.split(/\\r?\\n/).filter(Boolean).map(line => line.split(";").length > 1 ? line.split(";") : line.split(","));
+                if (typeof XLSX === "undefined") throw new Error("Модуль таблиц не загружен");
+                const wb = XLSX.read(e.target.result, { type: "string" });
+                const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
                 const valid = parseExcelRows(rows);
                 const checked = TimeTrackerCore.validateRecords(valid);
                 importErrors = checked.errors;
@@ -876,16 +881,7 @@ function showImportModal(fileName, records) {
     pendingImport = records.sort((a, b) => a.start - b.start);
     const totalMs = pendingImport.reduce((acc, r) => acc + (r.end - r.start), 0);
     const firstD = dt(pendingImport[0].start), lastD = dt(pendingImport[pendingImport.length - 1].start);
-    $("import-summary").textContent = "";
-    const summary = document.createElement("div");
-    summary.textContent = "Файл: " + fileName + " · Найдено корректных записей: " + pendingImport.length + " · Период: " + firstD + " — " + lastD + " · Суммарно: " + dur(totalMs) + " · Ошибок пропущено: " + importErrors.length + " · Текущих записей: " + log.length;
-    $("import-summary").appendChild(summary);
-    $("import-summary").innerHTML +=
-        `<br>` +
-        `<b>Найдено смен:</b> ${pendingImport.length}<br>` +
-        `<b>Период:</b> ${firstD} — ${lastD}<br>` +
-        `<b>Суммарно:</b> ${dur(totalMs)}<br>` +
-        `<span style="color:var(--mute)">Текущих записей: ${log.length}</span>`;
+    $("import-summary").textContent = "Файл: " + fileName + " · Корректных записей: " + pendingImport.length + " · Период: " + firstD + " — " + lastD + " · Суммарно: " + dur(totalMs) + " · Пропущено ошибочных: " + importErrors.length + " · Текущих записей: " + log.length;
     $("import-modal").hidden = false;
     buzz();
 }
@@ -1023,7 +1019,7 @@ $("export-xlsx-btn").onclick = exportXlsx;
 $("export-json-btn").onclick = exportJson;
 $("export-csv-btn").onclick = exportCsv;
 
-$("import-close").onclick = $("import-cancel").onclick = () => { $("import-modal").hidden = true; pendingImport = []; };
+$("import-close").onclick = $("import-cancel").onclick = () => { $("import-modal").hidden = true; pendingImport = []; pendingSettings = null; pendingStartTs = undefined; importErrors = []; };
 $("import-apply").onclick = () => {
     if (!pendingImport || !pendingImport.length) return;
     const mode = document.querySelector('input[name="import-mode"]:checked')?.value || "merge";
@@ -1037,11 +1033,12 @@ $("import-apply").onclick = () => {
         count = toAdd.length;
     }
     if (pendingSettings) { settings = { ...pendingSettings }; saveSettings(); }
+    if (pendingStartTs !== undefined) startTs = mode === "replace" ? pendingStartTs : (startTs === null ? pendingStartTs : startTs);
     if (!save()) { alert("Не удалось сохранить импорт. Проверьте свободное место и экспортируйте текущие данные."); return; }
     render();
     $("import-modal").hidden = true; buzz();
     alert(`Импортировано смен: ${count} (всего: ${log.length})`);
-    pendingImport = []; pendingSettings = null; importErrors = [];
+    pendingImport = []; pendingSettings = null; pendingStartTs = undefined; importErrors = [];
 };
 
 $("stats-year").onchange = renderYearStats;
