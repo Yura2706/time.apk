@@ -29,7 +29,7 @@
 
   function buildYearStats(records, year, dailyNormHours, monthlyNormHours) {
     const months = Array.from({ length: 12 }, (_, month) => ({
-      month, hours: 0, norm: Number(monthlyNormHours) || 0,
+      month, hours: 0, norm: (Number(year) === new Date().getFullYear() && month > new Date().getMonth()) ? 0 : (Number(monthlyNormHours) || 0),
       overtime: 0, deficit: 0, daysWorked: 0, entries: 0
     }));
     const perDay = new Map();
