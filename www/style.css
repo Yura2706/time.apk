@@ -1852,3 +1852,129 @@ body.mode-classic.theme-neon nav {
         transition-duration: .01ms !important;
     }
 }
+
+
+/* =====================================================================
+   MODERN SETTINGS — обновлённая панель настроек
+   ===================================================================== */
+#settings-modal .set-card {
+    width: min(560px, calc(100vw - 24px));
+    max-width: 560px;
+    max-height: min(92dvh, 860px);
+    border: 1px solid color-mix(in srgb, var(--neon) 22%, var(--line));
+    border-radius: 26px;
+    background: color-mix(in srgb, var(--card) 94%, #090d20);
+    box-shadow: 0 28px 90px rgba(0, 0, 0, .48), 0 0 42px color-mix(in srgb, var(--go) 13%, transparent);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+}
+#settings-modal .set-head {
+    padding: 22px 22px 16px;
+    align-items: flex-start;
+}
+#settings-modal .set-heading { display: grid; gap: 3px; }
+#settings-modal .set-eyebrow {
+    color: var(--go2); font-size: 9px; font-weight: 800;
+    letter-spacing: .19em;
+}
+#settings-modal .set-head h3 { font-size: 24px; letter-spacing: -.045em; }
+#settings-modal .set-heading p { margin: 0; color: var(--mute); font-size: 12px; }
+#settings-modal .modal-close {
+    width: 36px; height: 36px; border-radius: 12px;
+    background: color-mix(in srgb, var(--line) 45%, transparent);
+    border: 1px solid var(--line); font-size: 22px;
+}
+#settings-modal .set-nav {
+    position: sticky; top: 0; z-index: 3;
+    gap: 7px; padding: 10px 18px 13px;
+    background: color-mix(in srgb, var(--card) 94%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+}
+#settings-modal .set-chip {
+    padding: 9px 13px; border-radius: 12px; font-size: 11.5px;
+    background: color-mix(in srgb, var(--bg) 55%, transparent);
+    border-color: color-mix(in srgb, var(--line) 80%, transparent);
+}
+#settings-modal .set-chip.on {
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--go2) 62%, transparent);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--go2) 20%, transparent), color-mix(in srgb, var(--go) 25%, transparent));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--go2) 12%, transparent), 0 5px 18px color-mix(in srgb, var(--go) 16%, transparent);
+}
+#settings-modal .set-body { padding: 16px 18px 20px; gap: 12px; }
+#settings-modal .set-sec {
+    padding: 17px; gap: 15px; border-radius: 20px;
+    background: linear-gradient(145deg, color-mix(in srgb, var(--card) 76%, transparent), color-mix(in srgb, var(--bg) 66%, transparent));
+    border: 1px solid color-mix(in srgb, var(--line) 74%, transparent);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .08);
+}
+#settings-modal .set-sec-head { gap: 12px; }
+#settings-modal .set-ico {
+    width: 42px; height: 42px; border-radius: 14px; font-size: 19px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
+}
+#settings-modal .set-sec-title { font-size: 15px; letter-spacing: -.02em; }
+#settings-modal .set-sec-sub { font-size: 11.5px; }
+#settings-modal .set-divider { margin-top: 3px; font-size: 10px; letter-spacing: .12em; }
+#settings-modal .set-label { font-size: 11.5px; letter-spacing: .025em; }
+#settings-modal .seg { gap: 7px; padding: 5px; border-radius: 15px; background: color-mix(in srgb, var(--bg) 78%, var(--line)); }
+#settings-modal .seg.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#settings-modal .seg-btn {
+    min-height: 44px; padding: 10px 8px; border: 1px solid transparent;
+    border-radius: 11px; font-size: 13px;
+}
+#settings-modal #set-sec-look .seg-btn {
+    min-height: 54px; font-size: 14px; letter-spacing: -.01em;
+}
+#settings-modal .seg-btn.on {
+    border-color: color-mix(in srgb, var(--neon) 30%, transparent);
+    background: linear-gradient(135deg, var(--go2), var(--go));
+    box-shadow: 0 5px 18px color-mix(in srgb, var(--go) 25%, transparent);
+}
+#settings-modal .set-mode-card {
+    display: flex; align-items: center; gap: 11px;
+    padding: 12px 13px; border-radius: 15px;
+    border: 1px solid color-mix(in srgb, var(--go2) 32%, var(--line));
+    background: color-mix(in srgb, var(--go) 10%, var(--card));
+}
+#settings-modal .set-mode-icon {
+    width: 34px; height: 34px; flex: none; display: grid; place-items: center;
+    border-radius: 11px; color: var(--go2);
+    background: color-mix(in srgb, var(--go2) 15%, transparent);
+}
+#settings-modal .set-mode-card > span:nth-child(2) { display: grid; gap: 2px; min-width: 0; }
+#settings-modal .set-mode-card b { font-size: 12.5px; }
+#settings-modal .set-mode-card small { color: var(--mute); font-size: 10.5px; line-height: 1.35; }
+#settings-modal .set-mode-active {
+    margin-left: auto; flex: none; padding: 5px 8px; border-radius: 99px;
+    color: var(--go2); background: color-mix(in srgb, var(--go2) 12%, transparent);
+    font-size: 9px; font-weight: 800;
+}
+#settings-modal .set-row {
+    padding: 13px; border-radius: 15px;
+    background: color-mix(in srgb, var(--bg) 34%, var(--card));
+    border-color: color-mix(in srgb, var(--line) 80%, transparent);
+}
+#settings-modal .set-row-txt b { font-size: 13px; }
+#settings-modal .set-row-txt small { font-size: 11px; }
+#settings-modal .set-btn {
+    min-height: 44px; border-radius: 13px; font-size: 12.5px;
+    background: color-mix(in srgb, var(--bg) 42%, var(--card));
+}
+#settings-modal .set-foot {
+    padding: 14px 18px calc(14px + env(safe-area-inset-bottom, 0px));
+    background: color-mix(in srgb, var(--card) 97%, transparent);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+}
+#settings-modal .set-foot button { min-height: 46px; border-radius: 14px; font-size: 13px; }
+@media (max-width: 420px) {
+    #settings-modal .set-card { width: calc(100vw - 14px); max-height: 94dvh; border-radius: 22px; }
+    #settings-modal .set-head { padding: 18px 17px 13px; }
+    #settings-modal .set-nav { padding: 9px 12px 11px; }
+    #settings-modal .set-chip { padding: 8px 10px; font-size: 10.5px; }
+    #settings-modal .set-body { padding: 12px 12px 16px; }
+    #settings-modal .set-sec { padding: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #settings-modal .set-chip, #settings-modal .seg-btn { transition: none; }
+}
