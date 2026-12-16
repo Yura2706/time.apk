@@ -287,15 +287,19 @@
   <div class="modal-overlay" id="settings-modal" hidden>
     <div class="modal-card set-card" role="dialog" aria-modal="true" aria-labelledby="set-title">
       <div class="set-head">
-        <h3 id="set-title">Настройки</h3>
+        <div class="set-heading">
+          <span class="set-eyebrow">ПЕРСОНАЛИЗАЦИЯ</span>
+          <h3 id="set-title">Настройки</h3>
+          <p>Всё важное — в одном месте</p>
+        </div>
         <button class="modal-close" id="settings-close" aria-label="Закрыть">×</button>
       </div>
       <div class="set-nav" id="set-nav" role="toolbar" aria-label="Разделы настроек">
-        <button type="button" class="set-chip on" data-go="set-sec-time">⏱ Время</button>
-        <button type="button" class="set-chip" data-go="set-sec-look">🎨 Вид</button>
-        <button type="button" class="set-chip" data-go="set-sec-activity">📊 Активность</button>
-        <button type="button" class="set-chip" data-go="set-sec-modules">🔔 Модули</button>
-        <button type="button" class="set-chip" data-go="set-sec-data">🗂 Данные</button>
+        <button type="button" class="set-chip on" data-go="set-sec-time">◷ Время</button>
+        <button type="button" class="set-chip" data-go="set-sec-look">✦ Оформление</button>
+        <button type="button" class="set-chip" data-go="set-sec-activity">▦ Активность</button>
+        <button type="button" class="set-chip" data-go="set-sec-modules">⚙ Функции</button>
+        <button type="button" class="set-chip" data-go="set-sec-data">↗ Данные</button>
       </div>
 
       <div class="set-body" id="set-body">
@@ -325,17 +329,15 @@
           <div class="set-sec-head"><span class="set-ico">🎨</span><div><div class="set-sec-title">Внешний вид</div><div class="set-sec-sub">Тема, анимации и стиль элементов</div></div></div>
           <div class="set-field">
             <div class="set-label">Тема</div>
-            <select id="set-theme" data-seg="">
-              <option value="space">Космос</option>
-              <option value="neon">Неоновая ✨</option>
+            <select id="set-theme" data-seg="grid">
+              <option value="space">🪐 Космос</option>
+              <option value="neon">✦ Неоновая</option>
             </select>
           </div>
-          <div class="set-field">
-            <div class="set-label">Режим интерфейса</div>
-            <select id="set-ui-mode" data-seg="">
-              <option value="new" data-desc="Анимации, графики, живой фон и эффекты.">✨ Новый</option>
-              <option value="classic" data-desc="Простой вид без анимаций и дополнительных графиков — быстрее на слабых телефонах.">Старый</option>
-            </select>
+          <div class="set-mode-card">
+            <span class="set-mode-icon">✦</span>
+            <span><b>Новый интерфейс</b><small>Современный дизайн, графики и плавные эффекты</small></span>
+            <span class="set-mode-active">Включён</span>
           </div>
           <div class="set-sub" id="set-space-fx" hidden>
             <div class="set-divider">Космические эффекты</div>
