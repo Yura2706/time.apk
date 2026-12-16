@@ -2420,7 +2420,6 @@ function fillSettingsControls() {
     $("set-daily").value = fmtNorm(settings.dailyNorm);
     $("set-monthly").value = fmtNorm(settings.monthlyNorm);
     $("set-daily").classList.remove("bad"); $("set-monthly").classList.remove("bad");
-    $("set-ui-mode").value = settings.uiMode;
     $("set-theme").value = settings.theme;
     $("set-btn-style").value = settings.buttonStyle;
     $("set-border-style").value = settings.borderStyle;
@@ -2542,7 +2541,7 @@ function saveSettingsFromModal() {
     if (daily === null || monthly === null) { toast("Неверная норма. Пример: 8:30"); return; }
     settings.dailyNorm = daily / 60;
     settings.monthlyNorm = monthly / 60;
-    settings.uiMode = $("set-ui-mode").value === "classic" ? "classic" : "new";
+    settings.uiMode = "new";
     settings.theme = $("set-theme").value;
     settings.buttonStyle = $("set-btn-style").value;
     settings.borderStyle = $("set-border-style").value;
