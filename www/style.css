@@ -1020,13 +1020,6 @@ body.is-native #export-print-btn { display: none; }
 /* ---------- поле нормы: часы:минуты ---------- */
 .time-field { display: flex; gap: 6px; align-items: stretch; }
 .time-field input { flex: 1; min-width: 0; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: .04em; font-size: 16px !important; font-weight: 800 !important; }
-.colon-btn {
-    flex: 0 0 auto; width: 40px; border-radius: 10px; font-size: 20px; font-weight: 800; line-height: 1; cursor: pointer;
-    border: 1px solid var(--line); color: var(--go2);
-    background: color-mix(in srgb, var(--go) 14%, var(--bg));
-    transition: transform .12s, background .2s;
-}
-.colon-btn:active { transform: scale(.9); background: color-mix(in srgb, var(--go) 30%, var(--bg)); }
 .modal-field input.bad { border-color: var(--stop) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--stop) 22%, transparent); animation: shake .35s; }
 @keyframes shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
 
