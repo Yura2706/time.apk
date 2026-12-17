@@ -965,14 +965,14 @@ function renderDayChart(y, m, hasRecords) {
 function renderActivityView() {
     const container = $("activity-view-container");
     if (!container || reorderBusy) return;
-    container.innerHTML = '<div id="act-stats"></div><div id="act-main"></div><div id="act-trend"></div><div id="act-insights"></div>';
+    container.innerHTML = '<div id="act-stats"></div><div id="act-main"></div><div id="act-trend"></div><div id="act-100-chart"></div><div id="act-insights"></div>';
     applyOrder("activity-view-container");
     if (fx()) renderStats($("act-stats"));
     const main = $("act-main");
     const style = settings.activityStyle === "cards" ? "cards" : "calendar";
     if (style === "cards") renderCardsView(main);
     else renderCalendarView(main);
-    if (fx()) { renderTrend($("act-trend")); renderInsights($("act-insights")); }
+    if (fx()) { renderTrend($("act-trend")); renderHundredPercentChart($("act-100-chart")); renderInsights($("act-insights")); }
     runCountUps(container);
 }
 
@@ -1090,6 +1090,47 @@ function renderTrend(box) {
         ${upto > 0 ? `<path class="tr-area" d="${area}"/><path class="tr-line" pathLength="1" d="${line}"/><circle class="tr-dot" cx="${last[0]}" cy="${last[1]}" r="4"/>` : ""}
       </svg>
       <div class="heat-legend" style="margin-top:6px"><span>━ накоплено</span><span>┅ ровный темп к норме месяца</span></div>
+    </div>`;
+}
+
+function renderHundredPercentChart(box) {
+    if (!box) return;
+    const y = calCurrentDate.getFullYear(), m = calCurrentDate.getMonth();
+    const lastDay = new Date(y, m + 1, 0).getDate();
+    const daily = Array(lastDay + 1).fill(0);
+    const cc = calc();
+    let total = 0;
+    log.forEach(r => {
+        if (noWork(r)) return;
+        const d = new Date(r.start);
+        if (d.getFullYear() !== y || d.getMonth() !== m) return;
+        const part = Math.max(0, (cc[r.id] || {}).a || 0);
+        daily[d.getDate()] += part;
+        total += part;
+    });
+    const maxMs = Math.max(normMs(), ...daily.slice(1), 1);
+    const W = 320, H = 132, pl = 8, pr = 8, pt = 12, pb = 24;
+    const slot = (W - pl - pr) / lastDay;
+    const barW = Math.max(2, Math.min(8, slot * .62));
+    const Y = ms => H - pb - (ms / maxMs) * (H - pt - pb);
+    const bars = daily.slice(1).map((ms, i) => {
+        const d = i + 1, h = ms ? Math.max(1.5, H - pb - Y(ms)) : 0;
+        const x = pl + (d - 1) * slot + (slot - barW) / 2;
+        return ms ? `<rect class="a100-bar" x="${x.toFixed(2)}" y="${Y(ms).toFixed(2)}" width="${barW.toFixed(2)}" height="${h.toFixed(2)}" rx="2"><title>${d} число · ${durHM(ms)} · 100%</title></rect>` : "";
+    }).join("");
+    const grid = [0, .5, 1].map(f => {
+        const v = maxMs * f;
+        return `<line class="a100-grid" x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}"/><text class="a100-txt" x="${pl}" y="${Y(v)-3}">${durHM(v)}</text>`;
+    }).join("");
+    const labels = [1, 10, 20, lastDay].filter((d, i, a) => a.indexOf(d) === i)
+        .map(d => `<text class="a100-txt" x="${(pl + (d - .5) * slot).toFixed(1)}" y="${H-6}" text-anchor="middle">${d}</text>`).join("");
+    box.innerHTML = `<div class="act-card chart-like a100-card">
+      <div class="chart-head"><span class="chart-title">Время по ставке 100%</span>
+      <span class="chart-readout"><b>${durHM(total)}</b> за месяц</span></div>
+      <svg class="a100-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Ежедневное количество часов по ставке 100 процентов за месяц">
+        ${grid}${bars}${labels}
+      </svg>
+      <div class="heat-legend"><span><i class="a100-legend-dot"></i> Часы по ставке 100%</span><span>День месяца</span></div>
     </div>`;
 }
 
