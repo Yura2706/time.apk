@@ -429,8 +429,7 @@ function renderPlaces() {
     const q = ($("place-search")?.value || "").trim().toLowerCase();
     const filtered = places.filter(p => {
         if (!q) return true;
-        const visitDates = (p.visits || []).map(v => `${v.date} ${fmtIsoDate(v.date)}`).join(" ");
-        const hay = `${p.title} ${p.address || ""} ${p.lat} ${p.lon} ${dt(p.ts)} ${visitDates}`.toLowerCase();
+        const hay = `${p.title} ${p.address || ""} ${p.lat} ${p.lon} ${dt(p.ts)}`.toLowerCase();
         return hay.includes(q);
     });
     if (!filtered.length) {
@@ -550,6 +549,7 @@ function setupPlaces() {
             renderPlaces();
             toast("Точка удалена");
         });
+    }
     renderPlaces();
 }
 
