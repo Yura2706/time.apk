@@ -19,7 +19,6 @@ let calCurrentDate = new Date();
 let notifiedMilestones = { date: null, m100: false, m125: false, m150: false };
 let editingId = null;
 let editingPlaceId = null;
-let activePlaceId = null;
 let ref = null;
 let lastJson = "";
 
@@ -290,37 +289,15 @@ async function initSync() {
     } catch(e) { setSync("Только это устройство"); }
 }
 
-/* ============================ PLACES / NAVIGATION & VISITS ============================ */
-function normalizePlace(p) {
-    if (!Array.isArray(p.visits)) {
-        const initialDate = p.ts ? localDateValue(new Date(p.ts)) : localDateValue();
-        p.visits = [{ id: p.ts || Date.now(), date: initialDate }];
-    }
-    p.visits.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    return p;
-}
+/* ============================ PLACES / NAVIGATION ============================ */
 function loadPlaces() {
     try {
         const raw = JSON.parse(localStorage.getItem(KEY_PLACES) || "[]");
-        places = Array.isArray(raw) ? raw.map(normalizePlace) : [];
+        places = Array.isArray(raw) ? raw : [];
     } catch (e) { places = []; }
 }
 function savePlaces() {
     try { localStorage.setItem(KEY_PLACES, JSON.stringify(places)); } catch (e) {}
-}
-function addPlaceVisit(placeId, dateStr) {
-    const place = places.find(p => p.id === placeId);
-    if (!place) return false;
-    normalizePlace(place);
-    const date = dateStr || localDateValue();
-    place.visits.unshift({ id: Date.now() + Math.floor(Math.random() * 1000), date });
-    place.visits.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    savePlaces();
-    renderPlaces();
-    if (activePlaceId === placeId && $("place-modal") && !$("place-modal").hidden) {
-        renderPlaceModal();
-    }
-    return true;
 }
 function wazeUrl(lat, lon) {
     return `https://waze.com/ul?ll=${encodeURIComponent(lat)},${encodeURIComponent(lon)}&navigate=yes`;
@@ -346,8 +323,7 @@ function openExternalNav(url) {
 async function sharePlace(place) {
     if (!place) return;
     const navUrl = getNavUrl(place);
-    const count = (place.visits || []).length;
-    const text = `${place.title} (посещений: ${count})\n${place.lat}, ${place.lon}\n${navUrl}`;
+    const text = `${place.title}\n${place.lat}, ${place.lon}\n${navUrl}`;
     const cap = window.Capacitor;
     const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
     const P = (cap && cap.Plugins) || {};
@@ -414,8 +390,7 @@ function captureCurrentLocation() {
                 address: "",
                 lat,
                 lon,
-                ts: id,
-                visits: [{ id, date: localDateValue(new Date(id)) }]
+                ts: id
             };
             places.unshift(item);
             if (titleInput) titleInput.value = "";
@@ -448,48 +423,6 @@ function captureCurrentLocation() {
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
     );
 }
-function openPlaceModal(id) {
-    const place = places.find(p => p.id === id);
-    if (!place) return;
-    activePlaceId = id;
-    if ($("pm-add-date")) $("pm-add-date").value = localDateValue();
-    renderPlaceModal();
-    if ($("place-modal")) $("place-modal").hidden = false;
-}
-function closePlaceModal() {
-    if ($("place-modal")) $("place-modal").hidden = true;
-    activePlaceId = null;
-}
-function renderPlaceModal() {
-    const place = places.find(p => p.id === activePlaceId);
-    if (!place) { closePlaceModal(); return; }
-    normalizePlace(place);
-    const visits = place.visits;
-    const uniqueDays = new Set(visits.map(v => v.date)).size;
-
-    if ($("pm-title")) $("pm-title").textContent = "📍 " + place.title;
-    if ($("pm-sub")) $("pm-sub").textContent = `${place.lat}, ${place.lon}`;
-    if ($("pm-stats")) {
-        $("pm-stats").innerHTML = `
-          <div class="pm-stat-box"><b>${visits.length}</b><span>всего раз</span></div>
-          <div class="pm-stat-box"><b>${uniqueDays}</b><span>уникальных дней</span></div>
-        `;
-    }
-    const listEl = $("pm-list");
-    if (!listEl) return;
-    if (!visits.length) {
-        listEl.innerHTML = `<div class="places-empty">Посещений пока нет.<br>Нажмите «+1 Посещение», чтобы добавить дату.</div>`;
-        return;
-    }
-    listEl.innerHTML = visits.map((v, idx) => `
-      <div class="pm-visit-row" data-vid="${v.id}">
-        <span class="pm-idx">${visits.length - idx}.</span>
-        <input type="date" class="pm-date-edit" data-edit-visit="${v.id}" value="${escHtml(v.date)}">
-        <span class="pm-wd">${escHtml(fmtIsoDate(v.date).slice(-4))}</span>
-        <button type="button" class="place-del" data-del-visit="${v.id}" title="Удалить посещение" aria-label="Удалить посещение">×</button>
-      </div>
-    `).join("");
-}
 function renderPlaces() {
     const listEl = $("places-list");
     if (!listEl) return;
@@ -509,12 +442,9 @@ function renderPlaces() {
     const altLabel = altApp === "gmaps" ? "Maps" : "Waze";
 
     listEl.innerHTML = filtered.map(p => {
-        normalizePlace(p);
         const href = getNavUrl(p, currentApp);
         const altHref = getNavUrl(p, altApp);
-        const count = p.visits.length;
-        const lastVisit = count ? fmtIsoDate(p.visits[0].date) : `${dt(p.ts)}`;
-        const meta = `${lastVisit} · ${p.lat}, ${p.lon}`;
+        const meta = `${dt(p.ts)} · ${p.lat}, ${p.lon}`;
         if (editingPlaceId === p.id) {
             return `
               <div class="place-item editing" data-id="${p.id}">
@@ -527,14 +457,13 @@ function renderPlaces() {
         }
         return `
           <div class="place-item" data-id="${p.id}">
-            <div class="place-main" data-open-place="${p.id}" role="button" tabindex="0" title="Открыть историю посещений">
+            <div class="place-main">
               <div class="place-title-row">
                 <span class="place-title">${escHtml(p.title)}</span>
               </div>
               <div class="place-meta">${escHtml(meta)}</div>
             </div>
             <div class="place-btns">
-              <button type="button" class="place-plus1" data-plus-place="${p.id}" title="Добавить +1 посещение сегодня">+1</button>
               <a class="place-alt" href="${href}" data-nav-url="${href}" target="_blank" rel="noopener noreferrer" title="Открыть в ${currentApp === "waze" ? "Waze" : "Maps"}">🧭</a>
               <a class="place-alt" href="${altHref}" data-nav-url="${altHref}" target="_blank" rel="noopener noreferrer" title="Открыть в ${altLabel}">${altLabel}</a>
               <button type="button" class="place-edit" data-edit-place="${p.id}" title="Переименовать" aria-label="Переименовать">✎</button>
@@ -588,20 +517,6 @@ function setupPlaces() {
                 openExternalNav(navLink.dataset.navUrl);
                 return;
             }
-            const plusBtn = e.target.closest("[data-plus-place]");
-            if (plusBtn) {
-                buzz();
-                const id = Number(plusBtn.dataset.plusPlace);
-                if (addPlaceVisit(id, localDateValue())) {
-                    toast("+1 посещение (" + dt(Date.now()) + ")");
-                }
-                return;
-            }
-            const openBtn = e.target.closest("[data-open-place]");
-            if (openBtn) {
-                openPlaceModal(Number(openBtn.dataset.openPlace));
-                return;
-            }
             const editBtn = e.target.closest("[data-edit-place]");
             if (editBtn) {
                 editingPlaceId = Number(editBtn.dataset.editPlace);
@@ -631,69 +546,10 @@ function setupPlaces() {
             const id = Number(delBtn.dataset.del);
             places = places.filter(p => p.id !== id);
             if (editingPlaceId === id) editingPlaceId = null;
-            if (activePlaceId === id) closePlaceModal();
             savePlaces();
             renderPlaces();
             toast("Точка удалена");
         });
-        $("places-list").addEventListener("keydown", e => {
-            if (editingPlaceId !== null) {
-                if (e.key === "Enter") { e.preventDefault(); commitPlaceRename(editingPlaceId); }
-                if (e.key === "Escape") { e.preventDefault(); editingPlaceId = null; renderPlaces(); }
-                return;
-            }
-            const openBtn = e.target.closest("[data-open-place]");
-            if (openBtn && (e.key === "Enter" || e.key === " ")) {
-                e.preventDefault();
-                openPlaceModal(Number(openBtn.dataset.openPlace));
-            }
-        });
-    }
-
-    if ($("pm-close")) $("pm-close").onclick = closePlaceModal;
-    if ($("pm-done-btn")) $("pm-done-btn").onclick = closePlaceModal;
-    if ($("pm-nav-btn")) $("pm-nav-btn").onclick = () => {
-        const place = places.find(p => p.id === activePlaceId);
-        if (place) openExternalNav(getNavUrl(place));
-    };
-    if ($("pm-add-btn")) $("pm-add-btn").onclick = () => {
-        if (activePlaceId === null) return;
-        const d = ($("pm-add-date")?.value || localDateValue());
-        if (addPlaceVisit(activePlaceId, d)) {
-            buzz();
-            toast("Посещение добавлено");
-        }
-    };
-    if ($("pm-list")) {
-        $("pm-list").addEventListener("change", e => {
-            const inp = e.target.closest("[data-edit-visit]");
-            if (!inp || activePlaceId === null) return;
-            const place = places.find(p => p.id === activePlaceId);
-            if (!place) return;
-            const vid = Number(inp.dataset.editVisit);
-            const visit = (place.visits || []).find(v => v.id === vid);
-            if (visit && inp.value) {
-                visit.date = inp.value;
-                place.visits.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-                savePlaces();
-                renderPlaces();
-                renderPlaceModal();
-                toast("Дата обновлена");
-            }
-        });
-        $("pm-list").addEventListener("click", e => {
-            const delBtn = e.target.closest("[data-del-visit]");
-            if (!delBtn || activePlaceId === null) return;
-            const place = places.find(p => p.id === activePlaceId);
-            if (!place) return;
-            const vid = Number(delBtn.dataset.delVisit);
-            place.visits = (place.visits || []).filter(v => v.id !== vid);
-            savePlaces();
-            renderPlaces();
-            renderPlaceModal();
-            toast("Запись посещения удалена");
-        });
-    }
     renderPlaces();
 }
 
@@ -2143,7 +1999,7 @@ async function importFile(file) {
             extra.places.forEach(p => {
                 if (p && isFinite(+p.lat) && isFinite(+p.lon)) {
                     const k = `${p.lat}_${p.lon}_${p.title}`;
-                    if (!seen.has(k)) { seen.add(k); places.push(normalizePlace(p)); }
+                    if (!seen.has(k)) { seen.add(k); places.push(p); }
                 }
             });
             savePlaces();
