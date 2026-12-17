@@ -2754,18 +2754,6 @@ function init() {
             else { el.value = Math.floor(v / 60) + ":" + p2(v % 60); el.classList.remove("bad"); }
         });
     });
-    document.querySelectorAll(".colon-btn").forEach(b => {
-        b.addEventListener("pointerdown", e => e.preventDefault());
-        b.addEventListener("click", () => {
-            const el = $(b.dataset.for);
-            if (!el) return;
-            const a = el.selectionStart ?? el.value.length, z2 = el.selectionEnd ?? a;
-            el.value = el.value.slice(0, a) + ":" + el.value.slice(z2);
-            el.setSelectionRange(a + 1, a + 1);
-            el.focus();
-            el.dispatchEvent(new Event("input"));
-        });
-    });
     setupSettingsUI();
     if ($("btn-settings")) $("btn-settings").onclick = openSettings;
     if ($("settings-cancel")) $("settings-cancel").onclick = () => closeSettings();
