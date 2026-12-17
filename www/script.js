@@ -4,7 +4,7 @@ const KEY_SETTINGS = "timeTracker.settings.v1";
 const KEY_PLACES = "timeTracker.places.v1";
 const DEFAULT_SETTINGS = {
     dailyNorm: 8.5, monthlyNorm: 182, firstDayOfWeek: 1,
-    activityStyle: "calendar", theme: "auto",
+    activityStyle: "calendar", theme: "space",
     buttonStyle: "electric", borderStyle: "classic",
     clockStyle: "electric", notifyEnable: false,
     uiMode: "new", salaryEnabled: true,
@@ -19,7 +19,6 @@ let calCurrentDate = new Date();
 let notifiedMilestones = { date: null, m100: false, m125: false, m150: false };
 let editingId = null;
 let editingPlaceId = null;
-let activePlaceId = null;
 let ref = null;
 let lastJson = "";
 
@@ -114,13 +113,13 @@ function loadSettings() {
             dailyNorm: parseFloat(s.dailyNorm) > 0 ? Math.round(parseFloat(s.dailyNorm) * 60) / 60 : DEFAULT_SETTINGS.dailyNorm,
             monthlyNorm: parseFloat(s.monthlyNorm) > 0 ? Math.round(parseFloat(s.monthlyNorm) * 60) / 60 : DEFAULT_SETTINGS.monthlyNorm,
             firstDayOfWeek: s.firstDayOfWeek !== undefined ? Number(s.firstDayOfWeek) : DEFAULT_SETTINGS.firstDayOfWeek,
-            activityStyle: s.activityStyle || DEFAULT_SETTINGS.activityStyle,
-            theme: s.theme || DEFAULT_SETTINGS.theme,
+            activityStyle: s.activityStyle === "cards" ? "cards" : "calendar",
+            theme: s.theme === "neon" ? "neon" : "space",
             buttonStyle: s.buttonStyle || DEFAULT_SETTINGS.buttonStyle,
             borderStyle: s.borderStyle || DEFAULT_SETTINGS.borderStyle,
             clockStyle: s.clockStyle || DEFAULT_SETTINGS.clockStyle,
             notifyEnable: !!s.notifyEnable,
-            uiMode: s.uiMode === "classic" ? "classic" : "new",
+            uiMode: "new",
             salaryEnabled: s.salaryEnabled !== false,
             spaceStars: s.spaceStars !== false,
             spaceFlow: (s.spaceFlow !== undefined ? s.spaceFlow : s.spaceWarp) !== false,
@@ -135,7 +134,7 @@ function saveSettings() {
     applyUIStyles();
 }
 function applyUIStyles() {
-    const theme = ["light", "dark", "space", "neon"].includes(settings.theme) ? settings.theme : "auto";
+    const theme = settings.theme === "neon" ? "neon" : "space";
     if (theme === "auto") document.documentElement.removeAttribute("data-theme");
     else document.documentElement.setAttribute("data-theme", theme);
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -147,7 +146,7 @@ function applyUIStyles() {
     }
     const cl = document.body.classList;
     cl.toggle("theme-neon", theme === "neon");
-    cl.toggle("mode-classic", settings.uiMode === "classic");
+    cl.remove("mode-classic");
     cl.toggle("no-salary", !settings.salaryEnabled);
     cl.toggle("btn-electric", settings.buttonStyle === "electric");
     cl.toggle("btn-cosmic", settings.buttonStyle === "cosmic");
@@ -290,37 +289,15 @@ async function initSync() {
     } catch(e) { setSync("Только это устройство"); }
 }
 
-/* ============================ PLACES / NAVIGATION & VISITS ============================ */
-function normalizePlace(p) {
-    if (!Array.isArray(p.visits)) {
-        const initialDate = p.ts ? localDateValue(new Date(p.ts)) : localDateValue();
-        p.visits = [{ id: p.ts || Date.now(), date: initialDate }];
-    }
-    p.visits.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    return p;
-}
+/* ============================ PLACES / NAVIGATION ============================ */
 function loadPlaces() {
     try {
         const raw = JSON.parse(localStorage.getItem(KEY_PLACES) || "[]");
-        places = Array.isArray(raw) ? raw.map(normalizePlace) : [];
+        places = Array.isArray(raw) ? raw : [];
     } catch (e) { places = []; }
 }
 function savePlaces() {
     try { localStorage.setItem(KEY_PLACES, JSON.stringify(places)); } catch (e) {}
-}
-function addPlaceVisit(placeId, dateStr) {
-    const place = places.find(p => p.id === placeId);
-    if (!place) return false;
-    normalizePlace(place);
-    const date = dateStr || localDateValue();
-    place.visits.unshift({ id: Date.now() + Math.floor(Math.random() * 1000), date });
-    place.visits.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    savePlaces();
-    renderPlaces();
-    if (activePlaceId === placeId && $("place-modal") && !$("place-modal").hidden) {
-        renderPlaceModal();
-    }
-    return true;
 }
 function wazeUrl(lat, lon) {
     return `https://waze.com/ul?ll=${encodeURIComponent(lat)},${encodeURIComponent(lon)}&navigate=yes`;
@@ -346,8 +323,7 @@ function openExternalNav(url) {
 async function sharePlace(place) {
     if (!place) return;
     const navUrl = getNavUrl(place);
-    const count = (place.visits || []).length;
-    const text = `${place.title} (посещений: ${count})\n${place.lat}, ${place.lon}\n${navUrl}`;
+    const text = `${place.title}\n${place.lat}, ${place.lon}\n${navUrl}`;
     const cap = window.Capacitor;
     const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
     const P = (cap && cap.Plugins) || {};
@@ -414,8 +390,7 @@ function captureCurrentLocation() {
                 address: "",
                 lat,
                 lon,
-                ts: id,
-                visits: [{ id, date: localDateValue(new Date(id)) }]
+                ts: id
             };
             places.unshift(item);
             if (titleInput) titleInput.value = "";
@@ -448,56 +423,13 @@ function captureCurrentLocation() {
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
     );
 }
-function openPlaceModal(id) {
-    const place = places.find(p => p.id === id);
-    if (!place) return;
-    activePlaceId = id;
-    if ($("pm-add-date")) $("pm-add-date").value = localDateValue();
-    renderPlaceModal();
-    if ($("place-modal")) $("place-modal").hidden = false;
-}
-function closePlaceModal() {
-    if ($("place-modal")) $("place-modal").hidden = true;
-    activePlaceId = null;
-}
-function renderPlaceModal() {
-    const place = places.find(p => p.id === activePlaceId);
-    if (!place) { closePlaceModal(); return; }
-    normalizePlace(place);
-    const visits = place.visits;
-    const uniqueDays = new Set(visits.map(v => v.date)).size;
-
-    if ($("pm-title")) $("pm-title").textContent = "📍 " + place.title;
-    if ($("pm-sub")) $("pm-sub").textContent = `${place.lat}, ${place.lon}`;
-    if ($("pm-stats")) {
-        $("pm-stats").innerHTML = `
-          <div class="pm-stat-box"><b>${visits.length}</b><span>всего раз</span></div>
-          <div class="pm-stat-box"><b>${uniqueDays}</b><span>уникальных дней</span></div>
-        `;
-    }
-    const listEl = $("pm-list");
-    if (!listEl) return;
-    if (!visits.length) {
-        listEl.innerHTML = `<div class="places-empty">Посещений пока нет.<br>Нажмите «+1 Посещение», чтобы добавить дату.</div>`;
-        return;
-    }
-    listEl.innerHTML = visits.map((v, idx) => `
-      <div class="pm-visit-row" data-vid="${v.id}">
-        <span class="pm-idx">${visits.length - idx}.</span>
-        <input type="date" class="pm-date-edit" data-edit-visit="${v.id}" value="${escHtml(v.date)}">
-        <span class="pm-wd">${escHtml(fmtIsoDate(v.date).slice(-4))}</span>
-        <button type="button" class="place-del" data-del-visit="${v.id}" title="Удалить посещение" aria-label="Удалить посещение">×</button>
-      </div>
-    `).join("");
-}
 function renderPlaces() {
     const listEl = $("places-list");
     if (!listEl) return;
     const q = ($("place-search")?.value || "").trim().toLowerCase();
     const filtered = places.filter(p => {
         if (!q) return true;
-        const visitDates = (p.visits || []).map(v => `${v.date} ${fmtIsoDate(v.date)}`).join(" ");
-        const hay = `${p.title} ${p.address || ""} ${p.lat} ${p.lon} ${dt(p.ts)} ${visitDates}`.toLowerCase();
+        const hay = `${p.title} ${p.address || ""} ${p.lat} ${p.lon} ${dt(p.ts)}`.toLowerCase();
         return hay.includes(q);
     });
     if (!filtered.length) {
@@ -509,12 +441,9 @@ function renderPlaces() {
     const altLabel = altApp === "gmaps" ? "Maps" : "Waze";
 
     listEl.innerHTML = filtered.map(p => {
-        normalizePlace(p);
         const href = getNavUrl(p, currentApp);
         const altHref = getNavUrl(p, altApp);
-        const count = p.visits.length;
-        const lastVisit = count ? fmtIsoDate(p.visits[0].date) : `${dt(p.ts)}`;
-        const meta = `${lastVisit} · ${p.lat}, ${p.lon}`;
+        const meta = `${dt(p.ts)} · ${p.lat}, ${p.lon}`;
         if (editingPlaceId === p.id) {
             return `
               <div class="place-item editing" data-id="${p.id}">
@@ -527,15 +456,13 @@ function renderPlaces() {
         }
         return `
           <div class="place-item" data-id="${p.id}">
-            <div class="place-main" data-open-place="${p.id}" role="button" tabindex="0" title="Открыть историю посещений">
+            <div class="place-main">
               <div class="place-title-row">
                 <span class="place-title">${escHtml(p.title)}</span>
-                <span class="place-count-badge">×${count}</span>
               </div>
               <div class="place-meta">${escHtml(meta)}</div>
             </div>
             <div class="place-btns">
-              <button type="button" class="place-plus1" data-plus-place="${p.id}" title="Добавить +1 посещение сегодня">+1</button>
               <a class="place-alt" href="${href}" data-nav-url="${href}" target="_blank" rel="noopener noreferrer" title="Открыть в ${currentApp === "waze" ? "Waze" : "Maps"}">🧭</a>
               <a class="place-alt" href="${altHref}" data-nav-url="${altHref}" target="_blank" rel="noopener noreferrer" title="Открыть в ${altLabel}">${altLabel}</a>
               <button type="button" class="place-edit" data-edit-place="${p.id}" title="Переименовать" aria-label="Переименовать">✎</button>
@@ -589,20 +516,6 @@ function setupPlaces() {
                 openExternalNav(navLink.dataset.navUrl);
                 return;
             }
-            const plusBtn = e.target.closest("[data-plus-place]");
-            if (plusBtn) {
-                buzz();
-                const id = Number(plusBtn.dataset.plusPlace);
-                if (addPlaceVisit(id, localDateValue())) {
-                    toast("+1 посещение (" + dt(Date.now()) + ")");
-                }
-                return;
-            }
-            const openBtn = e.target.closest("[data-open-place]");
-            if (openBtn) {
-                openPlaceModal(Number(openBtn.dataset.openPlace));
-                return;
-            }
             const editBtn = e.target.closest("[data-edit-place]");
             if (editBtn) {
                 editingPlaceId = Number(editBtn.dataset.editPlace);
@@ -632,67 +545,9 @@ function setupPlaces() {
             const id = Number(delBtn.dataset.del);
             places = places.filter(p => p.id !== id);
             if (editingPlaceId === id) editingPlaceId = null;
-            if (activePlaceId === id) closePlaceModal();
             savePlaces();
             renderPlaces();
             toast("Точка удалена");
-        });
-        $("places-list").addEventListener("keydown", e => {
-            if (editingPlaceId !== null) {
-                if (e.key === "Enter") { e.preventDefault(); commitPlaceRename(editingPlaceId); }
-                if (e.key === "Escape") { e.preventDefault(); editingPlaceId = null; renderPlaces(); }
-                return;
-            }
-            const openBtn = e.target.closest("[data-open-place]");
-            if (openBtn && (e.key === "Enter" || e.key === " ")) {
-                e.preventDefault();
-                openPlaceModal(Number(openBtn.dataset.openPlace));
-            }
-        });
-    }
-
-    if ($("pm-close")) $("pm-close").onclick = closePlaceModal;
-    if ($("pm-done-btn")) $("pm-done-btn").onclick = closePlaceModal;
-    if ($("pm-nav-btn")) $("pm-nav-btn").onclick = () => {
-        const place = places.find(p => p.id === activePlaceId);
-        if (place) openExternalNav(getNavUrl(place));
-    };
-    if ($("pm-add-btn")) $("pm-add-btn").onclick = () => {
-        if (activePlaceId === null) return;
-        const d = ($("pm-add-date")?.value || localDateValue());
-        if (addPlaceVisit(activePlaceId, d)) {
-            buzz();
-            toast("Посещение добавлено");
-        }
-    };
-    if ($("pm-list")) {
-        $("pm-list").addEventListener("change", e => {
-            const inp = e.target.closest("[data-edit-visit]");
-            if (!inp || activePlaceId === null) return;
-            const place = places.find(p => p.id === activePlaceId);
-            if (!place) return;
-            const vid = Number(inp.dataset.editVisit);
-            const visit = (place.visits || []).find(v => v.id === vid);
-            if (visit && inp.value) {
-                visit.date = inp.value;
-                place.visits.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-                savePlaces();
-                renderPlaces();
-                renderPlaceModal();
-                toast("Дата обновлена");
-            }
-        });
-        $("pm-list").addEventListener("click", e => {
-            const delBtn = e.target.closest("[data-del-visit]");
-            if (!delBtn || activePlaceId === null) return;
-            const place = places.find(p => p.id === activePlaceId);
-            if (!place) return;
-            const vid = Number(delBtn.dataset.delVisit);
-            place.visits = (place.visits || []).filter(v => v.id !== vid);
-            savePlaces();
-            renderPlaces();
-            renderPlaceModal();
-            toast("Запись посещения удалена");
         });
     }
     renderPlaces();
@@ -1114,141 +969,11 @@ function renderActivityView() {
     applyOrder("activity-view-container");
     if (fx()) renderStats($("act-stats"));
     const main = $("act-main");
-    const style = settings.activityStyle || "calendar";
-    if (style === "heatmap") renderHeatmapView(main);
-    else if (style === "cards") renderCardsView(main);
-    else if (style === "donut") renderDonutView(main);
-    else if (style === "galaxy") renderGalaxyView(main);
-    else if (style === "orbits") renderOrbitsView(main);
+    const style = settings.activityStyle === "cards" ? "cards" : "calendar";
+    if (style === "cards") renderCardsView(main);
     else renderCalendarView(main);
     if (fx()) { renderTrend($("act-trend")); renderInsights($("act-insights")); }
     runCountUps(container);
-}
-
-function spaceDayInfo(y, m) {
-    const types = {};
-    const mb = monthBounds(y, m);
-    log.forEach(r => {
-        if (r.start < mb.start || r.start > mb.end || !r.type || r.type === "work") return;
-        types[new Date(r.start).getDate()] = r.type;
-    });
-    return { perDay: perDayMap(y, m), types };
-}
-function starStyle(ms, type, base, extra) {
-    const T1 = normMs(), T2 = norm125Ms();
-    let cls = !ms ? "s0" : ms >= T2 ? "s4" : ms >= T1 ? "s3" : "s1";
-    if (type === "holiday") cls = "sh";
-    if (!ms && (type === "off" || type === "sick")) cls = "sx";
-    return { cls, r: ms ? base + Math.min(extra, ms / HOUR * (extra / 9)) : (cls === "sx" ? base * .8 : base * .5) };
-}
-const spaceLabel = (y, m, d, ms, t) => p2(d) + "." + p2(m + 1) + "." + y + " · " + (ms ? durHM(ms) + " ч" : t ? TYPE_LABEL[t] : "нет записей");
-function spaceLegend() {
-    const dot = (c, t) => `<span style="--c:${c}">${t}</span>`;
-    return `<div class="sal-leg" style="justify-content:center;margin:10px 0 0">${dot("var(--mute)", "нет часов")}${dot("var(--acc)", "недоработка")}${dot("var(--neon)", "норма")}${dot("var(--stop)", "переработка")}</div>
-      <div class="sp-readout" id="sp-readout">Нажмите на звезду</div>`;
-}
-function bindSpaceClicks(container) {
-    const svg = container.querySelector(".gx-svg");
-    if (!svg) return;
-    svg.addEventListener("click", e => {
-        const g = e.target.closest("[data-d]");
-        if (!g) return;
-        svg.querySelectorAll("[data-d].sel").forEach(x => x.classList.remove("sel"));
-        g.classList.add("sel");
-        $("sp-readout").innerHTML = "<b>" + g.dataset.info + "</b>";
-    });
-}
-
-function renderGalaxyView(container) {
-    const y = calCurrentDate.getFullYear(), m = calCurrentDate.getMonth();
-    const last = new Date(y, m + 1, 0).getDate();
-    const { perDay, types } = spaceDayInfo(y, m);
-    const total = Object.values(perDay).reduce((a, b) => a + b, 0);
-    const cx = 160, cy = 165, todayStr = dt(Date.now());
-    const pos = d => {
-        const arm = d % 2, idx = Math.floor(d / 2), th = idx * .52 + arm * Math.PI - .6, r = 34 + idx * 6.6;
-        return [cx + r * Math.cos(th), cy + r * Math.sin(th) * .93];
-    };
-    let dust = "";
-    for (let i = 0; i < 80; i++) {
-        const a = i * 2.39996, rr = 14 + (i * 37) % 138;
-        dust += `<circle cx="${(cx + rr * Math.cos(a)).toFixed(1)}" cy="${(cy + rr * Math.sin(a) * .93).toFixed(1)}" r="${(.4 + (i % 3) * .3).toFixed(1)}" fill="#fff" opacity="${(.15 + (i % 5) * .07).toFixed(2)}"/>`;
-    }
-    const arms = [[], []], stars = [];
-    for (let d = 1; d <= last; d++) {
-        const ms = perDay[d] || 0, t = types[d], [x, yy] = pos(d), st = starStyle(ms, t, 3, 6);
-        arms[d % 2].push([x, yy, !!ms]);
-        const isToday = dt(new Date(y, m, d).getTime()) === todayStr;
-        const info = spaceLabel(y, m, d, ms, t);
-        stars.push(`<g class="gx-star ${st.cls}${isToday ? " today" : ""}" data-d="${d}" data-info="${info}" style="--i:${d}">
-            <title>${info}</title><circle class="hit" cx="${x.toFixed(1)}" cy="${yy.toFixed(1)}" r="11" fill="transparent"/>
-            <circle class="halo" cx="${x.toFixed(1)}" cy="${yy.toFixed(1)}" r="${(st.r + 4).toFixed(1)}"/>
-            <circle class="core" cx="${x.toFixed(1)}" cy="${yy.toFixed(1)}" r="${st.r.toFixed(1)}"${ms ? ' filter="url(#gxGlow)"' : ""}/>
-            ${ms ? `<text class="gx-num" x="${x.toFixed(1)}" y="${(yy + st.r + 7).toFixed(1)}">${d}</text>` : ""}</g>`);
-    }
-    const armPath = a => a.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
-    container.innerHTML = `<div class="act-card">${monthHead("gx-prev", "gx-next", y, m)}
-      <svg class="gx-svg" viewBox="0 0 320 330" role="img" aria-label="Галактика месяца">
-        <defs>
-          <radialGradient id="gxDust"><stop offset="0" stop-color="#8a5cff" stop-opacity=".28"/><stop offset=".6" stop-color="#27d3ff" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
-          <radialGradient id="gxSun"><stop offset="0" stop-color="#fff6d6"/><stop offset=".5" stop-color="#ffb84d"/><stop offset="1" stop-color="#ff4f8b" stop-opacity="0"/></radialGradient>
-          <filter id="gxGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-        </defs>
-        <ellipse cx="${cx}" cy="${cy}" rx="158" ry="148" fill="url(#gxDust)"/>
-        ${dust}
-        ${arms.map(a => a.length > 1 ? `<path class="gx-line" pathLength="1" d="${armPath(a)}"/>` : "").join("")}
-        <g class="gx-sun"><circle cx="${cx}" cy="${cy}" r="27" fill="url(#gxSun)" opacity=".65"/><circle cx="${cx}" cy="${cy}" r="14" fill="url(#gxSun)"/>
-          <text class="gx-sun-t" x="${cx}" y="${cy + 2.5}">${durHM(total)}</text><text class="gx-sun-s" x="${cx}" y="${cy + 9}">часов</text></g>
-        ${stars.join("")}
-      </svg>${spaceLegend()}</div>`;
-    bindMonthNav("gx-prev", "gx-next");
-    bindSpaceClicks(container);
-}
-
-function renderOrbitsView(container) {
-    const y = calCurrentDate.getFullYear(), m = calCurrentDate.getMonth();
-    const last = new Date(y, m + 1, 0).getDate();
-    const { perDay, types } = spaceDayInfo(y, m);
-    const total = Object.values(perDay).reduce((a, b) => a + b, 0);
-    const startSun = settings.firstDayOfWeek === 0;
-    const firstDow = startSun ? new Date(y, m, 1).getDay() : (new Date(y, m, 1).getDay() + 6) % 7;
-    const weeks = Math.ceil((firstDow + last) / 7);
-    const cx = 160, cy = 160, r0 = 42, dr = Math.min(21, (146 - r0) / Math.max(1, weeks - 1));
-    const todayStr = dt(Date.now());
-    let rings = "", planets = "";
-    for (let w = 0; w < weeks; w++) {
-        const r = r0 + w * dr;
-        rings += `<circle class="orb-ring" cx="${cx}" cy="${cy}" r="${r}"/>` +
-            `<g class="orb-sat" style="--p:${38 + w * 19}s;animation-direction:${w % 2 ? "reverse" : "normal"}"><circle cx="${cx}" cy="${cy - r}" r="1.4"/></g>` +
-            `<text class="orb-lbl" x="${cx}" y="${cy - r - 2.5}">Н${w + 1}</text>`;
-        for (let j = 0; j < 7; j++) {
-            const d = w * 7 + j - firstDow + 1;
-            if (d < 1 || d > last) continue;
-            const ang = (-90 + (j + .5) * 360 / 7) * Math.PI / 180;
-            const x = cx + r * Math.cos(ang), yy = cy + r * Math.sin(ang);
-            const ms = perDay[d] || 0, t = types[d], st = starStyle(ms, t, 3, 4.2);
-            const isToday = dt(new Date(y, m, d).getTime()) === todayStr;
-            const info = spaceLabel(y, m, d, ms, t);
-            planets += `<g class="orb-planet ${st.cls}${isToday ? " today" : ""}" data-d="${d}" data-info="${info}" style="--i:${d}">
-                <title>${info}</title><circle cx="${x.toFixed(1)}" cy="${yy.toFixed(1)}" r="9" fill="transparent"/>
-                <circle class="halo" cx="${x.toFixed(1)}" cy="${yy.toFixed(1)}" r="${(st.r + 3.5).toFixed(1)}"/>
-                <circle class="core" cx="${x.toFixed(1)}" cy="${yy.toFixed(1)}" r="${st.r.toFixed(1)}"${ms ? ' filter="url(#orGlow)"' : ""}/>
-                ${ms ? `<text class="gx-num" x="${x.toFixed(1)}" y="${(yy + 2.2).toFixed(1)}" style="font-size:5px;fill:#06081c">${d}</text>` : ""}</g>`;
-        }
-    }
-    container.innerHTML = `<div class="act-card">${monthHead("or-prev", "or-next", y, m)}
-      <svg class="gx-svg" viewBox="0 0 320 320" role="img" aria-label="Орбиты недель">
-        <defs>
-          <radialGradient id="orSun"><stop offset="0" stop-color="#fff6d6"/><stop offset=".5" stop-color="#ffb84d"/><stop offset="1" stop-color="#ff4f8b" stop-opacity="0"/></radialGradient>
-          <filter id="orGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="1.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-        </defs>
-        ${rings}
-        <g class="gx-sun"><circle cx="${cx}" cy="${cy}" r="30" fill="url(#orSun)" opacity=".6"/><circle cx="${cx}" cy="${cy}" r="15" fill="url(#orSun)"/>
-          <text class="gx-sun-t" x="${cx}" y="${cy + 2.5}">${durHM(total)}</text><text class="gx-sun-s" x="${cx}" y="${cy + 9}">часов</text></g>
-        ${planets}
-      </svg>${spaceLegend().replace("Нажмите на звезду", "Нажмите на планету")}</div>`;
-    bindMonthNav("or-prev", "or-next");
-    bindSpaceClicks(container);
 }
 
 function dayClass(ms) {
@@ -1571,55 +1296,6 @@ function renderCalendarView(container) {
     }
 }
 
-function renderHeatmapView(container) {
-    const year = calCurrentDate.getFullYear();
-    const month = calCurrentDate.getMonth();
-    const perDay = perDayMap(year, month);
-    const lastDay = new Date(year, month + 1, 0).getDate();
-    const startSun = settings.firstDayOfWeek === 0;
-    const firstDow = startSun ? new Date(year, month, 1).getDay() : (new Date(year, month, 1).getDay() + 6) % 7;
-    const weeks = Math.ceil((firstDow + lastDay) / 7);
-    const todayStr = dt(Date.now());
-    const T1 = normMs(), T2 = norm125Ms();
-    const dayNames = startSun ? ["Вс","Пн","Вт","Ср","Чт","Пт","Сб"] : ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
-
-    const cells = [];
-    for (let i = 0; i < firstDow; i++) cells.push({ empty: true });
-    for (let d = 1; d <= lastDay; d++) cells.push({ day: d, ms: perDay[d] || 0 });
-    while (cells.length < weeks * 7) cells.push({ empty: true });
-
-    const cellClass = ms => {
-        if (!ms) return "h0";
-        if (ms >= T2 + 3 * HOUR) return "h5";
-        if (ms >= T2) return "h4";
-        if (ms >= T1) return "h3";
-        if (ms >= T1 * 0.6) return "h2";
-        return "h1";
-    };
-
-    let html = `<div class="act-card">${monthHead("hm-prev", "hm-next", year, month)}
-    <div class="heat-wrap">
-      <div class="heat-days">${dayNames.map(n => `<span>${n}</span>`).join("")}</div>
-      <div class="heat-grid" style="--cols:${weeks}">`;
-    cells.forEach((c, idx) => {
-        if (c.empty) { html += `<div style="visibility:hidden"></div>`; return; }
-        const ts = new Date(year, month, c.day).getTime();
-        const isToday = dt(ts) === todayStr ? " today" : "";
-        html += `<div class="heat-cell ${cellClass(c.ms)}${isToday}" style="--i:${idx}" title="${dt(ts)} · ${c.ms ? durHM(c.ms) : "0 ч"}">${c.day}</div>`;
-    });
-    html += `</div></div>
-    <div class="heat-legend">
-      <span><i class="heat-cell h0"></i>0</span>
-      <span><i class="heat-cell h1"></i><60%</span>
-      <span><i class="heat-cell h2"></i>60–99%</span>
-      <span><i class="heat-cell h3"></i>100%</span>
-      <span><i class="heat-cell h4"></i>125%</span>
-      <span><i class="heat-cell h5"></i>>150%</span>
-    </div></div>`;
-    container.innerHTML = html;
-    bindMonthNav("hm-prev", "hm-next");
-}
-
 function renderCardsView(container) {
     const year = calCurrentDate.getFullYear();
     const month = calCurrentDate.getMonth();
@@ -1671,48 +1347,6 @@ function renderCardsView(container) {
     html += `</div></div>`;
     container.innerHTML = html;
     bindMonthNav("cd-prev", "cd-next");
-}
-
-function renderDonutView(container) {
-    const year = calCurrentDate.getFullYear();
-    const month = calCurrentDate.getMonth();
-    const { start, end } = monthBounds(year, month);
-    const cc = calc();
-    let a = 0, b = 0, c = 0, d = 0;
-    log.filter(r => r.start >= start && r.start <= end).forEach(r => {
-        const x = cc[r.id];
-        if (x) { a += x.a; b += x.b; c += x.c; d += x.d; }
-    });
-    const total = a + b + c;
-    const R = 70, circ = 2 * Math.PI * R;
-    const seg = v => total ? circ * (v / total) : 0;
-    const s1 = seg(a), s2 = seg(b), s3 = seg(c);
-    const pc = v => total ? Math.round(v / total * 100) : 0;
-    const arc = (cls, color, len, off) => len > 0
-        ? `<circle class="dseg ${cls}" cx="85" cy="85" r="${R}" stroke="${color}" stroke-dasharray="${len} ${circ - len}" stroke-dashoffset="${-off}"/>` : "";
-
-    container.innerHTML = `
-    <div class="act-card">
-      ${monthHead("dn-prev", "dn-next", year, month)}
-      <div class="donut-wrap">
-        <div class="donut-chart-box">
-          <svg viewBox="0 0 170 170">
-            <circle cx="85" cy="85" r="${R}" fill="none" stroke="var(--line)" stroke-width="18" opacity=".45"/>
-            ${arc("s1", "var(--go2)", s1, 0)}${arc("s2", "var(--acc)", s2, s1)}${arc("s3", "var(--stop)", s3, s1 + s2)}
-          </svg>
-          <div class="donut-center">
-            <div class="donut-center-val" data-v="${d}" data-fmt="hm">00:00</div>
-            <div class="donut-center-lbl">за месяц</div>
-          </div>
-        </div>
-        <div class="donut-stats-grid">
-          <div class="donut-stat-item" style="--i:0;--c:var(--go2)"><div class="d-lbl">100%</div><div class="d-val" style="color:var(--go2)">${durHM(a)}</div><div class="d-pct">${pc(a)}%</div></div>
-          <div class="donut-stat-item" style="--i:1;--c:var(--acc)"><div class="d-lbl">125%</div><div class="d-val" style="color:var(--acc)">${durHM(b)}</div><div class="d-pct">${pc(b)}%</div></div>
-          <div class="donut-stat-item" style="--i:2;--c:var(--stop)"><div class="d-lbl">150%</div><div class="d-val" style="color:var(--stop)">${durHM(c)}</div><div class="d-pct">${pc(c)}%</div></div>
-        </div>
-      </div>
-    </div>`;
-    bindMonthNav("dn-prev", "dn-next");
 }
 
 /* ============================ EDIT ============================ */
@@ -2365,7 +1999,7 @@ async function importFile(file) {
             extra.places.forEach(p => {
                 if (p && isFinite(+p.lat) && isFinite(+p.lon)) {
                     const k = `${p.lat}_${p.lon}_${p.title}`;
-                    if (!seen.has(k)) { seen.add(k); places.push(normalizePlace(p)); }
+                    if (!seen.has(k)) { seen.add(k); places.push(p); }
                 }
             });
             savePlaces();
@@ -2424,7 +2058,6 @@ function fillSettingsControls() {
     $("set-daily").value = fmtNorm(settings.dailyNorm);
     $("set-monthly").value = fmtNorm(settings.monthlyNorm);
     $("set-daily").classList.remove("bad"); $("set-monthly").classList.remove("bad");
-    $("set-ui-mode").value = settings.uiMode;
     $("set-theme").value = settings.theme;
     $("set-btn-style").value = settings.buttonStyle;
     $("set-border-style").value = settings.borderStyle;
@@ -2455,8 +2088,8 @@ function closeSettings(commit) {
 }
 function previewSettings() {
     if (!settingsSnapshot) return;
-    settings.theme = $("set-theme").value;
-    settings.uiMode = $("set-ui-mode").value === "classic" ? "classic" : "new";
+    settings.theme = $("set-theme").value === "neon" ? "neon" : "space";
+    settings.uiMode = "new";
     settings.buttonStyle = $("set-btn-style").value;
     settings.borderStyle = $("set-border-style").value;
     settings.clockStyle = $("set-clock-style").value;
@@ -2546,12 +2179,12 @@ function saveSettingsFromModal() {
     if (daily === null || monthly === null) { toast("Неверная норма. Пример: 8:30"); return; }
     settings.dailyNorm = daily / 60;
     settings.monthlyNorm = monthly / 60;
-    settings.uiMode = $("set-ui-mode").value === "classic" ? "classic" : "new";
+    settings.uiMode = "new";
     settings.theme = $("set-theme").value;
     settings.buttonStyle = $("set-btn-style").value;
     settings.borderStyle = $("set-border-style").value;
     settings.clockStyle = $("set-clock-style").value;
-    settings.activityStyle = $("set-activity-style").value;
+    settings.activityStyle = $("set-activity-style").value === "cards" ? "cards" : "calendar";
     settings.firstDayOfWeek = Number($("set-first-day").value);
     settings.notifyEnable = $("set-notify").checked;
     settings.salaryEnabled = $("set-salary").checked;

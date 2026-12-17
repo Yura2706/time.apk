@@ -232,31 +232,6 @@
     <button id="n-s"><span class="i">💰</span>ЗП</button>
   </nav>
 
-  <!-- Place history & counter modal -->
-  <div class="modal-overlay" id="place-modal" hidden>
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="pm-title">
-      <div class="modal-head">
-        <h3 id="pm-title">📍 Посещения места</h3>
-        <button class="modal-close" id="pm-close" aria-label="Закрыть">×</button>
-      </div>
-      <div class="pm-sub" id="pm-sub"></div>
-
-      <div class="pm-stats" id="pm-stats"></div>
-
-      <div class="pm-add-bar">
-        <input type="date" id="pm-add-date">
-        <button type="button" class="mini-btn pm-plus-btn" id="pm-add-btn">+1 Посещение</button>
-      </div>
-
-      <div class="pm-list" id="pm-list"></div>
-
-      <div class="modal-btns">
-        <button type="button" class="modal-btn-save" id="pm-nav-btn">🧭 В навигатор</button>
-        <button type="button" class="modal-btn-cancel" id="pm-done-btn">Закрыть</button>
-      </div>
-    </div>
-  </div>
-
   <!-- Export modal -->
   <div class="modal-overlay" id="export-modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="exp-title">
@@ -287,15 +262,19 @@
   <div class="modal-overlay" id="settings-modal" hidden>
     <div class="modal-card set-card" role="dialog" aria-modal="true" aria-labelledby="set-title">
       <div class="set-head">
-        <h3 id="set-title">Настройки</h3>
+        <div class="set-heading">
+          <span class="set-eyebrow">ПЕРСОНАЛИЗАЦИЯ</span>
+          <h3 id="set-title">Настройки</h3>
+          <p>Всё важное — в одном месте</p>
+        </div>
         <button class="modal-close" id="settings-close" aria-label="Закрыть">×</button>
       </div>
       <div class="set-nav" id="set-nav" role="toolbar" aria-label="Разделы настроек">
-        <button type="button" class="set-chip on" data-go="set-sec-time">⏱ Время</button>
-        <button type="button" class="set-chip" data-go="set-sec-look">🎨 Вид</button>
-        <button type="button" class="set-chip" data-go="set-sec-activity">📊 Активность</button>
-        <button type="button" class="set-chip" data-go="set-sec-modules">🔔 Модули</button>
-        <button type="button" class="set-chip" data-go="set-sec-data">🗂 Данные</button>
+        <button type="button" class="set-chip on" data-go="set-sec-time">◷ Время</button>
+        <button type="button" class="set-chip" data-go="set-sec-look">✦ Оформление</button>
+        <button type="button" class="set-chip" data-go="set-sec-activity">▦ Активность</button>
+        <button type="button" class="set-chip" data-go="set-sec-modules">⚙ Функции</button>
+        <button type="button" class="set-chip" data-go="set-sec-data">↗ Данные</button>
       </div>
 
       <div class="set-body" id="set-body">
@@ -325,20 +304,15 @@
           <div class="set-sec-head"><span class="set-ico">🎨</span><div><div class="set-sec-title">Внешний вид</div><div class="set-sec-sub">Тема, анимации и стиль элементов</div></div></div>
           <div class="set-field">
             <div class="set-label">Тема</div>
-            <select id="set-theme" data-seg="">
-              <option value="auto">Авто</option>
-              <option value="light">Светлая</option>
-              <option value="dark">Тёмная</option>
-              <option value="space">Космос</option>
-              <option value="neon">Неоновая ✨</option>
+            <select id="set-theme" data-seg="grid">
+              <option value="space">🪐 Космос</option>
+              <option value="neon">✦ Неоновая</option>
             </select>
           </div>
-          <div class="set-field">
-            <div class="set-label">Режим интерфейса</div>
-            <select id="set-ui-mode" data-seg="">
-              <option value="new" data-desc="Анимации, графики, живой фон и эффекты.">✨ Новый</option>
-              <option value="classic" data-desc="Простой вид без анимаций и дополнительных графиков — быстрее на слабых телефонах.">Старый</option>
-            </select>
+          <div class="set-mode-card">
+            <span class="set-mode-icon">✦</span>
+            <span><b>Новый интерфейс</b><small>Современный дизайн, графики и плавные эффекты</small></span>
+            <span class="set-mode-active">Включён</span>
           </div>
           <div class="set-sub" id="set-space-fx" hidden>
             <div class="set-divider">Космические эффекты</div>
@@ -388,11 +362,7 @@
             <div class="set-label">Вид</div>
             <select id="set-activity-style" data-seg="grid">
               <option value="calendar" data-desc="Дни месяца с отработанными часами.">📅 Календарь</option>
-              <option value="heatmap" data-desc="Цветная сетка: чем ярче, тем больше часов.">🔥 Тепловая карта</option>
               <option value="cards" data-desc="Карточки недель с прогрессом и днями.">🗂 Недели</option>
-              <option value="donut" data-desc="Доли 100%, 125% и 150% за месяц.">🍩 Кольцо</option>
-              <option value="galaxy" data-desc="Каждый день — звезда на ветви галактики. Чем больше часов, тем ярче и крупнее.">🌌 Галактика</option>
-              <option value="orbits" data-desc="Каждая неделя — своя орбита, а дни — планеты на ней.">🪐 Орбиты</option>
             </select>
           </div>
           <div class="set-field">
