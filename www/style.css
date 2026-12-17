@@ -719,6 +719,15 @@ tfoot td {
 .tr-dot { fill: #fff; stroke: var(--neon); stroke-width: 2.5; animation: popIn .5s ease 1.4s both; transform-box: fill-box; transform-origin: center; }
 .tr-txt { font-size: 9px; fill: var(--mute); font-weight: 700; font-family: inherit; }
 
+.a100-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.a100-grid { stroke: var(--line); stroke-width: 1; opacity: .65; }
+.a100-txt { font-size: 8px; fill: var(--mute); font-weight: 700; font-family: inherit; }
+.a100-bar { fill: var(--neon); opacity: .88; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--neon) 75%, transparent)); transform-box: fill-box; transform-origin: bottom; animation: a100Rise .7s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes a100Rise { from { transform: scaleY(.04); opacity: .2; } to { transform: scaleY(1); opacity: .88; } }
+.a100-legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--neon); box-shadow: 0 0 7px var(--neon); margin-right: 4px; }
+@media (prefers-reduced-motion: reduce) { .a100-bar { animation: none; } }
+
+
 /* ---------- Ручной ввод ---------- */
 .form { display: grid; gap: 12px; padding: 16px; }
 .form label { display: grid; gap: 5px; color: var(--mute); font-size: 13px; font-weight: 600; }
