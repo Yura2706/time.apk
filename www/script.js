@@ -530,7 +530,6 @@ function renderPlaces() {
             <div class="place-main" data-open-place="${p.id}" role="button" tabindex="0" title="Открыть историю посещений">
               <div class="place-title-row">
                 <span class="place-title">${escHtml(p.title)}</span>
-                <span class="place-count-badge">×${count}</span>
               </div>
               <div class="place-meta">${escHtml(meta)}</div>
             </div>
